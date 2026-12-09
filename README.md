@@ -20,7 +20,7 @@ swapping the config.
 
 ## Requirements
 
-- Python 3.9+
+- Python 3.10+
 - `ffmpeg` and `ffprobe` on `PATH`
 - `yt-dlp` on `PATH` only if you pass a URL instead of a file
 - The cut-out needs `rembg` + `onnxruntime` (`pip install "reelflow[cutout]"`)
@@ -32,7 +32,7 @@ pip install reelflow                 # the tool and the `reel` command
 pip install "reelflow[cutout]"       # adds rembg + onnxruntime, needed for the cut-out
 ```
 
-Python 3.9 or newer, plus `ffmpeg` and `ffprobe` on `PATH`. From a checkout instead:
+Python 3.10 or newer, plus `ffmpeg` and `ffprobe` on `PATH`. From a checkout instead:
 `git clone https://github.com/rumuze-flow/reelflow && cd reelflow && pip install -e ".[cutout]"`.
 
 Every release is published by a tag push through PyPI Trusted Publishing, with no token stored

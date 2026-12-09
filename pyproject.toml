@@ -8,7 +8,7 @@ version = "0.1.1"
 description = "Build branded vertical reels (1080x1920) from a source clip: plate, caption bubble, watermark, optional subject cut-out."
 readme = "README.md"
 license = { text = "Apache-2.0" }
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [{ name = "reelflow contributors" }]
 keywords = ["video", "reels", "ffmpeg", "matting", "rembg"]
 classifiers = [
