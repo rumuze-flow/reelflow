@@ -141,6 +141,10 @@ def build(args):
         else:
             layers = [captions.single(args.text, args.start, args.end)]
 
+    for key in ("music", "voice"):
+        path = getattr(args, key, None)
+        if path and not os.path.exists(path):
+            raise SystemExit("--%s file not found: %s" % (key, path))
     print("[1/5] source", flush=True)
     source = media.resolve_source(args.inp, work)
     info = media.probe(source)
@@ -321,7 +325,15 @@ def build(args):
         return out_path
 
     print("[5/5] encode", flush=True)
-    render.encode(final_dir, source, out_path, cfg, has_audio=info["has_audio"])
+    reel_seconds = len(comp_paths) / float(video["fps"])
+    if args.music:
+        print("      music %s%s" % (os.path.basename(args.music),
+                                    " under %s" % os.path.basename(args.voice) if args.voice else
+                                    " under the clip's audio" if info["has_audio"] else ""),
+              flush=True)
+    render.encode(final_dir, source, out_path, cfg, has_audio=info["has_audio"],
+                  music=args.music, voice=args.voice, duration=reel_seconds,
+                  music_gain_db=args.music_gain)
     if args.contact_sheet:
         target = args.contact_sheet if args.contact_sheet != "auto" else out_path + ".sheet.png"
         print("      contact sheet %s" % sheet.write(out_path, target), flush=True)
@@ -334,6 +346,7 @@ def build(args):
 # every option `reel build` reads, so a batch row can override any of them
 BUILD_DEFAULTS = {
     "inp": None, "text": "", "top": "", "look": None, "contact_sheet": "auto", "patch": None,
+    "music": None, "voice": None, "music_gain": None,
     "captions": None, "start": None, "end": None, "out": None,
     "cutout": None, "background": None, "band": None, "bubble_y": None, "font_size": None,
     "watermark": True, "brand_mark": True, "no_bubble": False,
@@ -419,6 +432,9 @@ def make_parser():
     b.add_argument("--in", dest="inp", required=True, help="local video file or public share URL")
     b.add_argument("--text", default="", help="one caption line inside the bubble")
     b.add_argument("--top", default="", help="a second line that stays at the top for the whole reel")
+    b.add_argument("--music", help="music bed file: looped or trimmed to the reel, ducked under the voice")
+    b.add_argument("--voice", help="voice track to use instead of the clip's own audio (a phone note, a TTS file)")
+    b.add_argument("--music-gain", type=float, metavar="DB", help="music level under the voice, in dB")
     b.add_argument("--patch", action="append", metavar="X:Y:W:H[:BLUR]",
                    help="blur a box out of the footage, repeatable (a channel bug burned into the clip)")
     b.add_argument("--look", help="named look from reelflow/defaults/presets (meme, ...)")

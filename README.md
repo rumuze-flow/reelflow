@@ -129,6 +129,9 @@ reel build --in https://www.facebook.com/reel/... --text "..." --out reel.mp4 --
 | `--frame-start`, `--frame-end` | whole clip | Frame range for the composite pass |
 | `--no-encode` | off | Stop after compositing, before encoding |
 | `--patch` | from the pack | `X:Y:W:H[:BLUR]`, repeatable: blur a box out of the footage (a channel bug) |
+| `--music` | none | music bed file: looped or trimmed to the reel, ducked under the voice |
+| `--voice` | the clip's audio | voice track to mix instead (a phone note, a TTS file) |
+| `--music-gain` | from the pack | music level under the voice, in dB |
 
 Every failure exits non-zero with the command that failed and the tool's stderr tail. Missing
 assets, a missing binary and a band taller than the frame all stop the build before any encoding.
@@ -383,6 +386,25 @@ Every build writes a contact sheet next to the reel: `<out>.sheet.png`, ten even
 five by two grid. It is the fastest way to see that the captions sit where you meant, that nothing
 drifts, and that the subject is not clipped. `--no-contact-sheet` skips it, and
 `--contact-sheet PATH` writes it somewhere else.
+
+## Audio: a bed under a voice
+
+A reel needs music, and the voice is usually the point. `--music bed.mp3` lays the bed under the
+picture: it repeats when it is shorter than the reel and is cut with it when it is longer. The
+bed is ducked under the voice with a sidechain compressor, so it steps back for a line and comes
+up in the gaps, and both ends fade.
+
+```
+reel build --in take.mp4 --captions words.json --music bed.mp3 --out reel.mp4
+reel build --in silent.mp4 --voice note.m4a --music bed.mp3 --out reel.mp4
+```
+
+The voice defaults to the clip's own audio. `--voice` swaps in a separate file, which is how a
+silent clip and a phone recording become one reel. `--music-gain -18` moves the bed for a single
+run; the pack's `audio` block sets the defaults for everything else. A build with no `--music`
+takes the plain path it always did.
+
+reelflow takes a path and fetches nothing: which track you may use is your call, not the tool's.
 
 ## Long clips and resumable builds
 

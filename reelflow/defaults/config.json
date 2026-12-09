@@ -66,5 +66,16 @@
     "top_fade_px": 55,
     "bottom_fade_px": 90,
     "shadow_opacity": 0.2
+  },
+  "audio": {
+    "music_gain_db": -13.0,
+    "music_alone_gain_db": -3.0,
+    "duck_threshold": 0.03,
+    "duck_ratio": 8.0,
+    "duck_attack_ms": 5,
+    "duck_release_ms": 350,
+    "fade_in": 0.6,
+    "fade_out": 1.2,
+    "bitrate": "192k"
   }
 }

@@ -127,7 +127,8 @@ def overlay_frames(paths, static, layer_images, fps, outdir, offset=0):
     return written
 
 
-def encode(frame_dir, source, out_path, cfg, has_audio=True):
+def encode(frame_dir, source, out_path, cfg, has_audio=True, music=None, voice=None,
+           duration=None, music_gain_db=None):
     media.need("ffmpeg")
     video = cfg["video"]
     first = os.path.join(frame_dir, "%04d.png" % 1)
@@ -139,17 +140,37 @@ def encode(frame_dir, source, out_path, cfg, has_audio=True):
         raise SystemExit("frames in %s are %dx%d but the pack encodes %dx%d; that work dir was "
                          "built for a different frame size, so point --work somewhere else or "
                          "clear it and re-run" % (frame_dir, got[0], got[1], want[0], want[1]))
+    from . import audio
+    voice_src = voice or source
+    voice_ok = bool(voice) or has_audio
     cmd = ["ffmpeg", "-y", "-v", "error",
            "-framerate", str(video["fps"]),
-           "-i", os.path.join(frame_dir, "%04d.png"),
-           "-i", source,
-           "-map", "0:v:0"]
-    if has_audio:
-        cmd += ["-map", "1:a:0"]
+           "-i", os.path.join(frame_dir, "%04d.png")]
+    voice_index = music_index = None
+    next_index = 1
+    if voice_ok:
+        cmd += ["-i", voice_src]
+        voice_index, next_index = next_index, next_index + 1
+    if music:
+        # a bed shorter than the reel repeats; -shortest ends it with the picture
+        cmd += ["-stream_loop", "-1", "-i", music]
+        music_index, next_index = next_index, next_index + 1
+    cmd += ["-map", "0:v:0"]
+    opts = audio.settings(cfg, music_gain_db=music_gain_db)
+    if music:
+        if voice_index is not None:
+            graph, label = audio.mix_graph(voice_index, music_index, duration, opts)
+        else:
+            graph, label = audio.music_only_graph(music_index, duration, opts)
+        cmd += ["-filter_complex", graph, "-map", label]
+    elif voice_ok:
+        cmd += ["-map", "%d:a:0" % voice_index]
     cmd += ["-c:v", video["codec"], "-crf", str(video["crf"]), "-preset", video["preset"],
             "-pix_fmt", video["pix_fmt"], "-movflags", video["movflags"],
             "-r", str(video["fps"])]
-    if has_audio:
+    if music:
+        cmd += ["-c:a", "aac", "-b:a", opts["bitrate"]]
+    elif voice_ok:
         cmd += ["-c:a", "aac", "-b:a", "160k"]
     cmd += ["-shortest", out_path]
     media.run(cmd, "encode")

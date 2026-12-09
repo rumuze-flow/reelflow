@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.9.0 - 2026-12-09
+
+The audio path: a music bed under a voice line, ducked, with a fade at each end.
+
+- `--music path` lays a bed under the reel. It repeats when it is shorter than the picture and
+  is cut with it when it is longer, so a thirty second loop covers a fourteen second reel and a
+  three minute track does not stretch it. The tool takes a file path and fetches nothing; the
+  licence of a track is whoever hands it over.
+- `--voice path` uses a separate voice track (a phone note, a TTS file) instead of the clip's own
+  audio, so a reel can be built from a silent clip and a recorded line.
+- The bed is ducked under the voice with a sidechain compressor, so it moves out of the way of a
+  real line and comes back in the gaps. `--music-gain DB` overrides the level for one run, and the
+  pack's `audio` block carries the defaults: gain, duck threshold and ratio, attack and release,
+  fade lengths and bitrate.
+- Fades are shortened on a very short reel so a one second clip does not fade for its whole length.
+- A reel with no `--music` builds the same command it always did, so nothing changes for an
+  existing build.
+
 ## v0.8.0 - 2026-12-09
 
 - `--patch X:Y:W:H[:BLUR]` (repeatable) blurs a box out of the footage, and a look can carry the
