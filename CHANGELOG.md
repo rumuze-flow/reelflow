@@ -1,22 +1,6 @@
 # Changelog
 
-## v0.1.2 - 2026-12-09
-
-- `requires-python` is 3.10, which is what CI runs. The 3.9 claim was never tested, and the runner
-  image no longer offers 3.9 to test against.
-- `SECURITY.md` says how to report a vulnerability privately; GitHub private vulnerability reporting
-  is enabled on the repository.
-- The release workflow asks PyPI before uploading and skips a version that is already there, so a
-  re-pointed tag no longer turns into a failed run.
-
-## v0.1.1 - 2026-12-09
-
-- `reel --version` reports the installed version.
-- The package metadata links the repository, the issues and this changelog, so the PyPI page has
-  somewhere to go.
-- No change to the pipeline or to the config format.
-
-## v0.2.0 - unreleased
+## v0.2.0 - 2026-12-09
 
 Multi-layer timed captions.
 
@@ -32,6 +16,22 @@ Multi-layer timed captions.
 - `plain` captions default to white with a soft shadow, so they stay readable on a dark plate.
 - Warnings for a caption that reaches into the footage band or lands on the brand mark.
 - `render.overlay_frames` composites the static furniture plus every layer active at that frame.
+
+## v0.1.2 - 2026-12-09
+
+- `requires-python` is 3.10, which is what CI runs. The 3.9 claim was never tested, and the runner
+  image no longer offers 3.9 to test against.
+- `SECURITY.md` says how to report a vulnerability privately; GitHub private vulnerability reporting
+  is enabled on the repository.
+- The release workflow asks PyPI before uploading and skips a version that is already there, so a
+  re-pointed tag no longer turns into a failed run.
+
+## v0.1.1 - 2026-12-09
+
+- `reel --version` reports the installed version.
+- The package metadata links the repository, the issues and this changelog, so the PyPI page has
+  somewhere to go.
+- No change to the pipeline or to the config format.
 
 ## v0.1.0 - 2026-12-09
 
