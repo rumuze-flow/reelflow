@@ -13,6 +13,27 @@
       "out": "reel-02.mp4",
       "seconds": 2,
       "cutout": false
+    },
+    {
+      "in": "sample.mp4",
+      "out": "reel-03.mp4",
+      "seconds": 1,
+      "cutout": false,
+      "captions": [
+        {
+          "text": "inline",
+          "in": 0.0,
+          "out": 0.5,
+          "z": 0
+        },
+        {
+          "text": "on top",
+          "in": 0.5,
+          "out": 1.0,
+          "y": 520,
+          "z": 10
+        }
+      ]
     }
   ]
 }

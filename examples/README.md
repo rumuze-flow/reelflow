@@ -25,7 +25,7 @@ is the two line captions file its second row uses. Run it from this directory so
 ```
 ./examples/make_sample.sh examples/sample.mp4
 reel batch --plan examples/plan.json --out-dir reels
-ls reels            # reel-01.mp4 reel-02.mp4
+ls reels            # reel-01.mp4 reel-02.mp4 reel-03.mp4
 ```
 
 Paths inside a plan resolve against the plan file, so `sample.mp4` and `captions-batch.json` are
@@ -33,3 +33,6 @@ found next to it no matter which directory you run from.
 
 Both rows use `cutout: false` because the synthetic clip has no person in it. CI runs exactly this
 plan, so the batch path is exercised on every push rather than only described.
+
+The third row carries its captions inline instead of pointing at a file, and uses `z` so the second
+line draws over the first. That is the shape to copy when a plan and its lines should live together.

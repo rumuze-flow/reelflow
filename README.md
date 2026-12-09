@@ -212,6 +212,17 @@ the options `reel build` takes:
 reel batch --plan plan.json --out-dir reels/
 ```
 
+A row can carry its captions inline instead of pointing at a second file:
+
+```json
+{"in": "monday.mp4", "out": "monday.mp4", "seconds": 3, "captions": [
+  {"text": "first line", "in": 0, "out": 1.5},
+  {"text": "the punchline", "in": 1.5, "out": 3, "y": 620, "z": 10}
+]}
+```
+
+Both forms are validated the same way, before anything renders.
+
 Every row may set any build option: `in`, `out`, `text`, `captions`, `start`, `end`, `from`, `to`,
 `seconds`, `cutout`, `background`, `band`, `bubble_y`, `font_size`, `watermark`, `brand_mark`,
 `no_bubble`, `cutout_scale`, `cutout_anchor`, `model`, `fps`, `crf`, `preset`, `work`. `--out-dir`
@@ -274,6 +285,11 @@ Each layer takes:
 | `font_size` | `template.bubble.font_size` | Maximum size; it shrinks to fit |
 | `style` | `bubble` | `bubble` (white box, ink text) or `plain` (light text with a shadow, straight on the plate) |
 | `color` | ink for bubble, white for plain | Text colour as `#RRGGBB` |
+| `z` | `0` | Draw order when layers overlap. Lowest first; equal `z` keeps file order |
+
+Layers may overlap in time, and they may overlap on screen: `z` decides which one wins, lowest
+first, and layers with the same `z` draw in the order they appear in the file. So a second line can
+land on top of the first without moving anything.
 
 Two warnings are printed, not raised, because they are look problems rather than failures: a layer
 that reaches into the footage band, and a layer that lands on the brand mark. The numbers are in the

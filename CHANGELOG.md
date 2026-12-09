@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.5.0 - 2026-12-09
+
+Overlapping text layers you can control, and captions that live in the plan.
+
+- Every caption layer carries `z` (default 0). Layers composite lowest first and equal `z` keeps file
+  order, so an overlap on screen is decided by the layer, not by where the line sits in the file.
+- A batch row can carry its captions inline as a list instead of a file path. The plan is still the
+  only thing you write, and both forms are validated by the same code before any frame renders.
+- A single `--text` line is untouched, and a 0.4.2 plan file loads unchanged.
+
 ## v0.4.2 - 2026-12-09
 
 Batch housekeeping, no new features.
