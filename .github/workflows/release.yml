@@ -44,8 +44,10 @@ jobs:
         id: pypi
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -1)
-          code=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/reelflow/${version}/json")
-          if [ "$code" = "200" ]; then
+          # The project endpoint lists every release; the per-version endpoint can
+          # answer 404 for a version that is already live, so do not ask it.
+          curl -s "https://pypi.org/pypi/reelflow/json" -o /tmp/pypi.json
+          if jq -e --arg v "$version" '.releases[$v] | length > 0' /tmp/pypi.json > /dev/null; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
             echo "PyPI already has reelflow ${version}; nothing to upload."
           else
