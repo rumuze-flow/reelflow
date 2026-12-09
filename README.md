@@ -297,6 +297,58 @@ warning so you can move the layer.
 
 A single line keeps the short form: `--text "..."` with optional `--start` and `--end`.
 
+### Rolling captions from a word list
+
+Meme-repost reels reveal two or three words at a time, in sync with speech. Write the words with
+their times and reelflow builds the layers itself:
+
+```json
+{"words": [
+  {"word": "لما", "start": 0.0, "end": 0.3},
+  {"word": "المدير", "start": 0.3, "end": 0.7},
+  {"word": "يقولك", "start": 0.7, "end": 1.1}
+], "chunk": 3}
+```
+
+```
+reel build --in clip.mp4 --captions words.json --out reel.mp4
+```
+
+A word list is also a plan row: put `words` (and optionally `chunk`) straight into a batch row.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `words` | required | Entries of `{"word", "start", "end"}`, times in seconds |
+| `chunk` | `3` | Words per caption layer |
+| `style` | `rolling` | Layer style. `rolling` is bold white type with a heavy black outline, bottom centre |
+| `z` | `10` | Draw order, so rolling captions sit above bubble and plain layers |
+
+Each chunk shows from its first word's start until the next chunk starts, so the caption does not
+blink off between chunks; the last chunk ends with its last word. `words` and `captions` in the same
+document, or in the same row, is an error that names both.
+
+The style has its own block in the config:
+
+```json
+"rolling": {"y": 1450, "font_size": 88, "stroke": 9, "max_width": 960}
+```
+
+A long chunk wraps and shrinks to fit `max_width`, measured through the same shaping engine that
+draws it. Words are separated by an en space so the heavy outlines do not fuse into one shape.
+
+### From a transcript to a word list
+
+If you already have word-level timings from an ASR, `reel captions` writes the word list. reelflow
+never runs ASR itself, so there is no model to download and no audio leaves the machine:
+
+```
+reel captions --from-json transcript.json --chunk 3 --out words.json
+```
+
+It reads whisper-style `segments[].words`, a flat list of `{"word", "start", "end"}`, or segments
+that carry only `text` and a span, which are split evenly across the segment. A transcript with no
+readable timings stops with a message naming what it looked for.
+
 ### Fonts
 
 The brand pack carries two fonts and the tool picks by script: `assets.font` for Arabic (it needs

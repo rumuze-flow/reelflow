@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.6.0 - 2026-12-09
+
+Word-timed rolling captions: the meme-repost style, built from a word list.
+
+- A captions document can be a word list (`{"words": [...], "chunk": 3}`) instead of finished lines.
+  reelflow groups the words and builds one layer per chunk, so a single take needs timings rather
+  than hand-cut layers. A batch row takes the same list inline with `words` and `chunk`.
+- New `rolling` style: bold white type with a heavy black outline, bottom centre, wrapped to
+  `max_width` and shrunk to fit, with an en space between words so the outlines do not fuse. It sits
+  at `z` 10 by default, above the bubble and plain layers.
+- Each chunk shows from its first word until the next chunk starts, so the caption never blinks off
+  between chunks; the last chunk ends with its last word.
+- `reel captions --from-json` turns a word-level transcript into a word list. It reads whisper-style
+  `segments[].words`, a flat `{word,start,end}` list, or segments carrying only text and a span. ASR
+  stays outside the package: nothing is transcribed and nothing is uploaded.
+- `words` together with `captions` in one document or one row is rejected, and the message names both.
+- `--text`, existing caption files and 0.5.0 plans load unchanged.
+
 ## v0.5.0 - 2026-12-09
 
 Overlapping text layers you can control, and captions that live in the plan.
