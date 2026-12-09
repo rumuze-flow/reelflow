@@ -40,7 +40,19 @@ jobs:
           python3 -m pip install --upgrade build twine
           python3 -m build --outdir dist-build
           python3 -m twine check dist-build/*
+      - name: does PyPI already have this version?
+        id: pypi
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -1)
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/reelflow/${version}/json")
+          if [ "$code" = "200" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "PyPI already has reelflow ${version}; nothing to upload."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: publish to PyPI
+        if: steps.pypi.outputs.exists == 'false'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist-build/
