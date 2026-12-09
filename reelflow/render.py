@@ -12,8 +12,33 @@ def _frame_paths(frames):
     return frames
 
 
+def apply_patches(image, patches):
+    """Blur small boxes out of the footage. A channel bug burned into a clip sits at fixed
+    pixels, so covering it here removes it from the cut-out instead of leaving a smudge on
+    the finished frame."""
+    for rect in patches or ():
+        x, y = int(rect["x"]), int(rect["y"])
+        w, h = int(rect["width"]), int(rect["height"])
+        radius = float(rect.get("blur", 8))
+        box = (x, y, x + w, y + h)
+        patch = image.crop(box)
+        median = int(rect.get("median", 0))
+        if median >= 3:
+            # a burned-in logo is thin bright strokes; a median takes the tone around them
+            # away with them, where a blur would only spread the strokes into a bright blob
+            patch = patch.filter(ImageFilter.MedianFilter(median if median % 2 else median + 1))
+        blurred = patch.filter(ImageFilter.GaussianBlur(radius))
+        # blend through a soft-edged mask, or the patch reads as a smudge with a hard seam
+        mask = Image.new("L", (w, h), 0)
+        inset = max(1, min(w, h) // 6)
+        mask.paste(255, (inset, inset, w - inset, h - inset))
+        mask = mask.filter(ImageFilter.GaussianBlur(max(1.0, inset)))
+        image.paste(Image.composite(blurred, image.crop(box), mask), (x, y))
+    return image
+
+
 def composite(frames, plate, cfg, outdir, alpha=None, scale=1.0, anchor="band",
-              background="plate-blur", offset=0):
+              background="plate-blur", offset=0, patches=None):
     """Write one finished 1080x1920 frame per input frame. Returns the output paths."""
     os.makedirs(outdir, exist_ok=True)
     video = cfg["video"]
@@ -25,7 +50,7 @@ def composite(frames, plate, cfg, outdir, alpha=None, scale=1.0, anchor="band",
     if background == "clip":
         for i, frame in enumerate(frames, 1):
             out = os.path.join(outdir, "%04d.png" % (offset + i))
-            Image.open(frame).convert("RGB").save(out)
+            apply_patches(Image.open(frame).convert("RGB"), patches).save(out)
             written.append(out)
         return written
 
@@ -38,7 +63,8 @@ def composite(frames, plate, cfg, outdir, alpha=None, scale=1.0, anchor="band",
             canvas = plate.copy().convert("RGBA")
             if seat is not None:
                 canvas = Image.alpha_composite(canvas, seat)
-            band_img = Image.open(frame).convert("RGB").resize((width, bh), Image.LANCZOS)
+            band_img = apply_patches(Image.open(frame).convert("RGB"),
+                                     patches).resize((width, bh), Image.LANCZOS)
             canvas.paste(band_img, (0, by))
             out = os.path.join(outdir, "%04d.png" % (offset + i))
             canvas.convert("RGB").save(out)
@@ -57,7 +83,8 @@ def composite(frames, plate, cfg, outdir, alpha=None, scale=1.0, anchor="band",
 
     for i, frame in enumerate(frames, 1):
         a = alpha[i - 1]
-        fg = Image.open(frame).convert("RGB").resize((scaled_w, scaled_h), Image.LANCZOS)
+        fg = apply_patches(Image.open(frame).convert("RGB"),
+                           patches).resize((scaled_w, scaled_h), Image.LANCZOS)
         am = cv2.resize(a, (scaled_w, scaled_h), interpolation=cv2.INTER_LINEAR) * window
         shadow = cv2.GaussianBlur(am, (0, 0), 24) * 0.20
         shift = np.pad(shadow, ((8, 0), (0, 0)))[:scaled_h]

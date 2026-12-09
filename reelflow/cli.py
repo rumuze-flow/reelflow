@@ -27,6 +27,23 @@ def parse_band(value):
         raise SystemExit("--band wants Y:H, e.g. 740:602")
 
 
+def parse_patch(value):
+    parts = value.split(":")
+    if len(parts) not in (4, 5):
+        raise SystemExit("--patch wants X:Y:W:H or X:Y:W:H:BLUR, e.g. 70:455:115:55:7")
+    try:
+        numbers = [float(part) for part in parts]
+    except ValueError:
+        raise SystemExit("--patch wants numbers, got %r" % value)
+    rect = {"x": int(numbers[0]), "y": int(numbers[1]),
+            "width": int(numbers[2]), "height": int(numbers[3])}
+    if len(numbers) == 5:
+        rect["blur"] = numbers[4]
+    if rect["width"] <= 0 or rect["height"] <= 0:
+        raise SystemExit("--patch wants a positive width and height, got %r" % value)
+    return rect
+
+
 def warn_placement(cfg, index, image, template, band_y):
     """A caption that lands on the brand mark or spills into the footage is a look problem,
     not a crash, so it is a warning with the numbers rather than an error."""
@@ -107,6 +124,13 @@ def build(args):
         band_h = template["band"]["height"]
         background = args.background or template.get("background", "plate-blur")
         cutout = template.get("cutout", True) if args.cutout is None else args.cutout
+
+    patches = list(template.get("patch") or ())
+    if getattr(args, "patch", None):
+        patches += [parse_patch(spec) for spec in args.patch]
+    if patches:
+        print("      %d patch(es): %s" % (len(patches), ", ".join(
+            "%dx%d at %d,%d" % (r["width"], r["height"], r["x"], r["y"]) for r in patches)), flush=True)
 
     layers = []
     if not args.no_bubble:
@@ -266,7 +290,7 @@ def build(args):
             flicker.append(stats["flicker_mean"])
             written += render.composite(frames[pos:stop], bg, cfg, comp_dir, alpha=part,
                                         scale=args.cutout_scale, anchor=args.cutout_anchor,
-                                        background=background, offset=pos)
+                                        background=background, offset=pos, patches=patches)
             del stack, part
             pos = stop
         if flicker:
@@ -274,7 +298,7 @@ def build(args):
     else:
         written = render.composite(frames[fs:fe], bg, cfg, comp_dir, alpha=None,
                                    scale=args.cutout_scale, anchor=args.cutout_anchor,
-                                   background=background, offset=fs)
+                                   background=background, offset=fs, patches=patches)
 
     comp_paths = [os.path.join(comp_dir, "%04d.png" % (i + 1)) for i in range(fs, fe)]
     missing = [p for p in comp_paths if not os.path.exists(p)]
@@ -309,7 +333,7 @@ def build(args):
 
 # every option `reel build` reads, so a batch row can override any of them
 BUILD_DEFAULTS = {
-    "inp": None, "text": "", "top": "", "look": None, "contact_sheet": "auto",
+    "inp": None, "text": "", "top": "", "look": None, "contact_sheet": "auto", "patch": None,
     "captions": None, "start": None, "end": None, "out": None,
     "cutout": None, "background": None, "band": None, "bubble_y": None, "font_size": None,
     "watermark": True, "brand_mark": True, "no_bubble": False,
@@ -395,6 +419,8 @@ def make_parser():
     b.add_argument("--in", dest="inp", required=True, help="local video file or public share URL")
     b.add_argument("--text", default="", help="one caption line inside the bubble")
     b.add_argument("--top", default="", help="a second line that stays at the top for the whole reel")
+    b.add_argument("--patch", action="append", metavar="X:Y:W:H[:BLUR]",
+                   help="blur a box out of the footage, repeatable (a channel bug burned into the clip)")
     b.add_argument("--look", help="named look from reelflow/defaults/presets (meme, ...)")
     b.add_argument("--contact-sheet", nargs="?", const="auto", default="auto",
                    help="write a contact sheet of frames (default <out>.sheet.png)")

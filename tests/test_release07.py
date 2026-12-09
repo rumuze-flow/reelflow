@@ -137,3 +137,32 @@ def test_a_short_reel_still_gets_a_contact_sheet(tmp_path):
     out = sheet.write(str(reel), str(tmp_path / "short.sheet.png"), cols=5, rows=2, tile_width=90)
     from PIL import Image
     assert Image.open(out).size[0] == 450
+
+
+def test_a_patch_blurs_a_box_out_of_the_footage(tmp_path):
+    """A channel bug is burned into fixed pixels, so the look can name a box to blur."""
+    import numpy as np
+    from PIL import Image
+    from reelflow import render
+    src = tmp_path / "band.png"
+    board = (np.indices((60, 90)).sum(axis=0) % 2) * 255
+    Image.fromarray(board.astype("uint8")).convert("RGB").save(src)
+    out = tmp_path / "out"
+    cfg = {"video": {"width": 90, "height": 60}, "template": {"band": {"y": 0, "height": 60}}}
+    plate = Image.new("RGB", (90, 60), (0, 0, 0))
+    render.composite([str(src)], plate, cfg, str(out), alpha=None, background="clip", offset=0,
+                     patches=[{"x": 10, "y": 10, "width": 30, "height": 20, "blur": 5}])
+    frame = np.asarray(Image.open(out / "0001.png").convert("L")).astype("int16")
+    patched = frame[12:28, 12:38]
+    untouched = frame[40:56, 50:80]
+    assert patched.std() < untouched.std() / 2, "the patched box should be much smoother"
+
+
+def test_a_patch_spec_is_read_and_refused_when_malformed():
+    assert cli.parse_patch("70:455:115:55:7") == {"x": 70, "y": 455, "width": 115, "height": 55,
+                                                  "blur": 7.0}
+    assert cli.parse_patch("0:0:10:10")["width"] == 10
+    with pytest.raises(SystemExit):
+        cli.parse_patch("70:455:115")
+    with pytest.raises(SystemExit):
+        cli.parse_patch("a:b:c:d")

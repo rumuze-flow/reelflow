@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reelflow"
-version = "0.7.1"
+version = "0.8.0"
 description = "Build branded vertical reels (1080x1920) from a source clip: plate, caption bubble, watermark, optional subject cut-out."
 readme = "README.md"
 license = { text = "Apache-2.0" }

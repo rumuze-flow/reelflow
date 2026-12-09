@@ -128,6 +128,7 @@ reel build --in https://www.facebook.com/reel/... --text "..." --out reel.mp4 --
 | `--matte-start`, `--matte-end` | whole clip | Frame range for `--stage matte` |
 | `--frame-start`, `--frame-end` | whole clip | Frame range for the composite pass |
 | `--no-encode` | off | Stop after compositing, before encoding |
+| `--patch` | from the pack | `X:Y:W:H[:BLUR]`, repeatable: blur a box out of the footage (a channel bug) |
 
 Every failure exits non-zero with the command that failed and the tool's stderr tail. Missing
 assets, a missing binary and a band taller than the frame all stop the build before any encoding.

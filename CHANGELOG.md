@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.8.0 - 2026-12-09
+
+- `--patch X:Y:W:H[:BLUR]` (repeatable) blurs a box out of the footage, and a look can carry the
+  same list under `template.patch`. This is for a channel bug or a burned-in logo that the cut-out
+  would otherwise carry into the reel: the box is cleaned on the source frames, so it never reaches
+  the finished frame. `median` in the same box takes thin bright strokes with it where a blur alone
+  would only spread them into a bright blob, and the patch is blended through a soft mask so it has
+  no hard seam.
+
 ## v0.7.1 - 2026-12-09
 
 - Fix: `reel batch` crashed on every plan because the batch defaults did not carry the 0.7.0 flags
