@@ -142,6 +142,39 @@ magic, and these are the cases where it shows:
 Rule of thumb: a clip where the person is fully in frame, lit from the front, against a wall that is
 visibly a different brightness composites well. A wide shot of a night street does not.
 
+## Batch: one plan, many reels
+
+A page that posts daily should not type a command per reel. A plan is a JSON file where each row is
+the options `reel build` takes:
+
+```json
+{"jobs": [
+  {"in": "monday.mp4",  "text": "first line", "out": "monday.mp4", "cutout": false},
+  {"in": "tuesday.mp4", "captions": "tuesday.json", "out": "tuesday.mp4", "from": 5, "to": 9}
+]}
+```
+
+```
+reel batch --plan plan.json --out-dir reels/
+```
+
+Every row may set any build option: `in`, `out`, `text`, `captions`, `start`, `end`, `from`, `to`,
+`seconds`, `cutout`, `background`, `band`, `bubble_y`, `font_size`, `watermark`, `brand_mark`,
+`no_bubble`, `cutout_scale`, `cutout_anchor`, `model`, `fps`, `crf`, `preset`, `work`. `--out-dir`
+decides where relative `out` paths land (default: next to the plan). `--config`, `--crf`, `--preset`
+and `--fps` on the command set the default for every row; a row wins over them.
+
+The failure mode is the important part:
+
+- The **whole plan is checked before anything renders**. An unknown key, a missing `in` or `out`, a
+  number that is not a number, `text` together with `captions`, or two rows writing the same file
+  stops with the row number and the reason, while the output directory is still empty.
+- **A row that fails mid-render stops the run.** The reel being written stays as `<name>.part.mp4`
+  and is never renamed, so a half-finished set cannot look complete. The message names the row, the
+  input, and how many reels did finish.
+- Rows are rendered in order, so the reels before the failure are complete and usable; nothing after
+  it is attempted.
+
 ## Choose the moment
 
 A reel is usually one good beat from a longer clip, not the whole thing:

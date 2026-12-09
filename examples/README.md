@@ -18,3 +18,12 @@ plain line without a box. Use it with:
 ```
 reel build --in /tmp/sample.mp4 --captions examples/captions.json --no-cutout --out /tmp/reel.mp4
 ```
+
+`plan.json` is a two row batch plan that points at the synthetic sample clip. Build both reels with:
+
+```
+./examples/make_sample.sh /tmp/sample.mp4
+cd /tmp && reel batch --plan /path/to/reelflow/examples/plan.json --out-dir /tmp/reels
+```
+
+It uses `cutout: false` because the synthetic clip has no person in it.

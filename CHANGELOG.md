@@ -16,6 +16,18 @@
   somewhere to go.
 - No change to the pipeline or to the config format.
 
+## v0.4.0 - unreleased
+
+Batch builds.
+
+- `reel batch --plan plan.json --out-dir DIR` renders one reel per row, each row carrying any build
+  option.
+- The plan is validated in full before rendering: unknown keys, missing fields, bad numbers,
+  `text` with `captions`, and duplicate output paths are named with their row number.
+- A row that fails stops the run and names the row; the reel in flight stays as `<name>.part.mp4`
+  and is never renamed, so a partial set cannot look complete.
+- `--config`, `--crf`, `--preset`, `--fps` set per-run defaults that rows can override.
+
 ## v0.3.0 - unreleased
 
 Choose the moment.

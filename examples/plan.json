@@ -1,0 +1,19 @@
+{
+  "jobs": [
+    {
+      "in": "sample.mp4",
+      "text": "first reel",
+      "out": "reel-01.mp4",
+      "seconds": 2,
+      "cutout": false
+    },
+    {
+      "in": "sample.mp4",
+      "captions": "captions.json",
+      "out": "reel-02.mp4",
+      "from": 1,
+      "to": 3,
+      "cutout": false
+    }
+  ]
+}

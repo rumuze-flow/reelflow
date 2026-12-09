@@ -14,6 +14,7 @@ import shutil
 import sys
 
 from . import __version__, captions, config, matte, media, overlay, plate, render
+from . import batch as batch_mod
 
 ROOT = config.default_root()
 
@@ -216,6 +217,32 @@ def build(args):
     return out_path
 
 
+# every option `reel build` reads, so a batch row can override any of them
+BUILD_DEFAULTS = {
+    "inp": None, "text": "", "captions": None, "start": None, "end": None, "out": None,
+    "cutout": None, "background": None, "band": None, "bubble_y": None, "font_size": None,
+    "watermark": True, "brand_mark": True, "no_bubble": False,
+    "cutout_scale": None, "cutout_anchor": None, "model": None,
+    "matte_median": None, "matte_feather": None, "matte_top_fade": None, "matte_bottom_fade": None,
+    "matte_largest_region": True, "matte_fill_holes": True,
+    "from_s": 0.0, "to": None, "seconds": None, "fps": None, "crf": None, "preset": None,
+    "work": None, "config": None, "stage": "all", "matte_start": 0, "matte_end": None,
+    "frame_start": 0, "frame_end": None, "no_encode": False,
+}
+
+
+def batch(args):
+    jobs = batch_mod.load(args.plan, out_dir=args.out_dir)
+    out_dir = os.path.abspath(args.out_dir or os.path.dirname(os.path.abspath(args.plan)))
+    defaults = dict(BUILD_DEFAULTS)
+    defaults["config"] = args.config
+    for key in ("crf", "preset", "fps"):
+        if getattr(args, key) is not None:
+            defaults[key] = getattr(args, key)
+    print("[batch] %d row(s) in %s" % (len(jobs), args.plan), flush=True)
+    return batch_mod.run(jobs, build, defaults, out_dir, plan_path=args.plan)
+
+
 def init(args):
     target = os.path.abspath(args.directory)
     os.makedirs(target, exist_ok=True)
@@ -282,12 +309,21 @@ def main(argv=None):
     b.add_argument("--frame-start", type=int, default=0, help="first frame to composite")
     b.add_argument("--frame-end", type=int, default=None, help="last frame to composite")
     b.add_argument("--no-encode", action="store_true", help="stop after compositing")
+    ba = sub.add_parser("batch", help="build one reel per row of a plan file")
+    ba.add_argument("--plan", required=True, help="JSON plan with a jobs list")
+    ba.add_argument("--out-dir", help="where relative out paths land (default: next to the plan)")
+    ba.add_argument("--config", help="brand pack directory for every row")
+    ba.add_argument("--crf", type=int, help="override x264 crf for every row")
+    ba.add_argument("--preset", help="override x264 preset for every row")
+    ba.add_argument("--fps", type=int, help="override output fps for every row")
     i = sub.add_parser("init", help="copy the packaged brand pack to a directory you can edit")
     i.add_argument("directory", help="where to write config.json and assets/")
     i.add_argument("--force", action="store_true", help="overwrite an existing config.json")
     args = parser.parse_args(argv)
     if args.command == "build":
         build(args)
+    elif args.command == "batch":
+        batch(args)
     elif args.command == "init":
         init(args)
 
