@@ -11,7 +11,7 @@ def segment(frames, outdir, model="u2net_human_seg", offset=0):
     try:
         from rembg import new_session, remove
     except ImportError:
-        raise SystemExit("cut-out needs rembg: pip install 'reelkit[cutout]'")
+        raise SystemExit("cut-out needs rembg: pip install 'reelflow[cutout]'")
     os.makedirs(outdir, exist_ok=True)
     session = new_session(model)
     paths = []

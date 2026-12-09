@@ -3,13 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "reelkit"
+name = "reelflow"
 version = "0.1.0"
 description = "Build branded vertical reels (1080x1920) from a source clip: plate, caption bubble, watermark, optional subject cut-out."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.9"
-authors = [{ name = "reelkit contributors" }]
+authors = [{ name = "reelflow contributors" }]
 keywords = ["video", "reels", "ffmpeg", "matting", "rembg"]
 classifiers = [
   "License :: OSI Approved :: Apache Software License",
@@ -23,10 +23,11 @@ cutout = ["rembg>=2.0", "onnxruntime>=1.16"]
 dev = ["pytest>=7"]
 
 [project.scripts]
-reel = "reelkit.cli:main"
+reel = "reelflow.cli:main"
 
 [tool.setuptools]
-packages = ["reelkit"]
+packages = ["reelflow"]
+
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

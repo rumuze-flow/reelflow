@@ -1,4 +1,9 @@
-# reelkit
+# reelflow
+
+[![CI](https://github.com/rumuze-flow/reelflow/actions/workflows/ci.yml/badge.svg)](https://github.com/rumuze-flow/reelflow/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/reelflow.svg)](https://pypi.org/project/reelflow/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/rumuze-flow/reelflow?display_name=tag&sort=semver)](https://github.com/rumuze-flow/reelflow/releases)
 
 Build a branded vertical reel (1080x1920, H.264, 30fps) from any source clip with one command:
 
@@ -18,14 +23,20 @@ swapping the config.
 - Python 3.9+
 - `ffmpeg` and `ffprobe` on `PATH`
 - `yt-dlp` on `PATH` only if you pass a URL instead of a file
-- The cut-out needs `rembg` + `onnxruntime` (`pip install "reelkit[cutout]"`)
+- The cut-out needs `rembg` + `onnxruntime` (`pip install "reelflow[cutout]"`)
 
 ## Install
 
+```bash
+pip install reelflow                 # the tool and the `reel` command
+pip install "reelflow[cutout]"       # adds rembg + onnxruntime, needed for the cut-out
 ```
-git clone <this repo> && cd reelkit
-python -m pip install -e ".[cutout]"
-```
+
+Python 3.9 or newer, plus `ffmpeg` and `ffprobe` on `PATH`. From a checkout instead:
+`git clone https://github.com/rumuze-flow/reelflow && cd reelflow && pip install -e ".[cutout]"`.
+
+Every release is published by a tag push through PyPI Trusted Publishing, with no token stored
+anywhere; `docs/releasing.md` is the checklist.
 
 ## Quickstart
 
@@ -81,6 +92,10 @@ Every failure exits non-zero with the command that failed and the tool's stderr 
 assets, a missing binary and a band taller than the frame all stop the build before any encoding.
 
 ## The config
+
+`assets/` ships placeholders, so the tool runs out of the box: `plate.png` is a plain gradient and
+`mark.png` is a blank square. Put your own plate, mark and font in and nothing else changes. No real
+brand assets are in this repository.
 
 `config.json` holds three things:
 

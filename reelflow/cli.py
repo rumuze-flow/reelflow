@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""reelkit command line.
+"""reelflow command line.
 
     reel build --in clip.mp4 --text "..." --out reel.mp4
 
@@ -172,7 +172,7 @@ def build(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="reel", description="reelkit - branded vertical reel builder")
+    parser = argparse.ArgumentParser(prog="reel", description="reelflow - branded vertical reel builder")
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("build", help="build one reel")
     b.add_argument("--in", dest="inp", required=True, help="local video file or public share URL")
@@ -221,6 +221,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.command == "build":
         build(args)
+
 
 
 if __name__ == "__main__":

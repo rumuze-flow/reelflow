@@ -1,0 +1,46 @@
+name: release
+
+# Publishing happens on a tag push and only on a tag push. PyPI trusts this exact
+# workflow and the `pypi` environment through Trusted Publishing, so no token is
+# stored in the repository, in CI, or on anyone's machine.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/reelflow/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: the tag matches the version in pyproject.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -1)
+          [ -n "$version" ] || { echo "no version line in pyproject.toml"; exit 1; }
+          [ "${GITHUB_REF_NAME}" = "v$version" ] || { echo "tag ${GITHUB_REF_NAME} is not v$version"; exit 1; }
+      - name: the tests pass on the tag
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pytest -q
+      - name: build and check the artefacts
+        run: |
+          python3 -m pip install --upgrade build twine
+          python3 -m build --outdir dist-build
+          python3 -m twine check dist-build/*
+      - name: publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist-build/

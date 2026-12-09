@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0 - unreleased
+## v0.1.0 - 2026-12-09
 
 First tagged build.
 
@@ -12,3 +12,4 @@ First tagged build.
 - Background treatments: `plate-blur` (default), `plate`, `clip`.
 - Config-driven brand: plate, mark, font, band, bubble, watermark, encode settings.
 - Tests for config, overlay and CLI parsing; CI on Python 3.10 and 3.12.
+- Published as `reelflow` (`pip install reelflow`); the command is `reel`.

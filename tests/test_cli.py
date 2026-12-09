@@ -2,7 +2,7 @@ import os, sys
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from reelkit.cli import parse_band
+from reelflow.cli import parse_band
 
 
 def test_parse_band():

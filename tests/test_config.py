@@ -2,7 +2,7 @@ import json, os, sys
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from reelkit import config
+from reelflow import config
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
