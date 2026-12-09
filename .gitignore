@@ -6,3 +6,5 @@ dist/
 *.mp4
 *.mp4.work/
 out/
+dist-build/
+.venv/
