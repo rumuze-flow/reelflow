@@ -164,6 +164,10 @@ pytest -q
 The tests cover config loading and asset resolution, overlay geometry, and argument parsing. They do
 not run ffmpeg or a segmentation model, so they finish in about a second and run on any clean runner.
 
+## Security
+
+Report a vulnerability privately through GitHub's private vulnerability reporting; `SECURITY.md` says what is in scope and what to include.
+
 ## License
 
 Apache-2.0. See `LICENSE`.
