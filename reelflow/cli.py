@@ -178,9 +178,17 @@ def build(args):
         start = max(0, args.matte_start)
         end = len(frames) if args.matte_end is None else min(len(frames), args.matte_end)
         if stage in ("all", "matte"):
-            print("[3/5] matte frames %d..%d of %d" % (start, end, len(frames)), flush=True)
             os.makedirs(masks_dir, exist_ok=True)
-            matte.segment(frames[start:end], masks_dir, model=args.model, offset=start)
+            wanted = [i for i in range(start, end)
+                      if not os.path.exists(os.path.join(masks_dir, "%04d.png" % (i + 1)))]
+            if wanted:
+                print("[3/5] matte frames %d..%d of %d (%d to do)"
+                      % (start, end, len(frames), len(wanted)), flush=True)
+                matte.segment([frames[i] for i in wanted], masks_dir, model=args.model,
+                              names=[i + 1 for i in wanted])
+            else:
+                print("[3/5] matte already done for frames %d..%d of %d"
+                      % (start, end, len(frames)), flush=True)
             if stage == "matte":
                 done = len([f for f in os.listdir(masks_dir) if f.endswith(".png")])
                 print("stage matte done: %d/%d masks" % (done, len(frames)), flush=True)
