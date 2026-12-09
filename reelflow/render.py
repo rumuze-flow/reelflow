@@ -76,7 +76,11 @@ def composite(frames, plate, cfg, outdir, alpha=None, scale=1.0, anchor="band",
 
 
 def overlay_frames(paths, static, layer_images, fps, outdir, offset=0):
-    """Composite the static furniture plus every caption layer active at that frame's time."""
+    """Composite the static furniture plus every caption layer active at that frame's time.
+
+    Layers draw in z order (lowest first), and layers with the same z keep the order they were
+    given in, so an overlap is decided by `z` rather than by where a line sits in the file."""
+    layer_images = sorted(layer_images, key=lambda pair: pair[0].get("z", 0))
     os.makedirs(outdir, exist_ok=True)
     written = []
     for i, path in enumerate(paths, 1):

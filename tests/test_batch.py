@@ -128,3 +128,24 @@ def test_a_failing_row_stops_the_run_and_leaves_no_final_file(tmp_path):
     assert not os.path.exists(str(tmp_path / "b.mp4"))
     assert os.path.exists(str(tmp_path / "b.part.mp4"))
     assert not os.path.exists(str(tmp_path / "c.mp4"))
+
+
+def test_a_row_can_carry_inline_captions(tmp_path):
+    path = plan(tmp_path, {"jobs": [{"in": "a.mp4", "out": "a.mp4",
+                                     "captions": [{"text": "inline", "in": 0, "out": 1}]}]})
+    jobs = batch.load(path)
+    assert isinstance(jobs[0]["captions"], list)
+
+
+def test_inline_captions_are_not_treated_as_paths(tmp_path):
+    path = plan(tmp_path, {"jobs": [{"in": "a.mp4", "out": "a.mp4",
+                                     "captions": [{"text": "inline"}]}]})
+    jobs = batch.load(path)
+    assert jobs[0]["captions"][0]["text"] == "inline"
+
+
+def test_inline_captions_must_be_a_list_of_objects(tmp_path):
+    path = plan(tmp_path, {"jobs": [{"in": "a.mp4", "out": "a.mp4", "captions": ["nope"]}]})
+    with pytest.raises(SystemExit) as err:
+        batch.load(path)
+    assert "row 1" in str(err.value)

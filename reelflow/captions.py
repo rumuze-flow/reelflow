@@ -37,6 +37,17 @@ def _layer(raw, index, path):
     if end is not None and end <= start:
         raise SystemExit("%s: out (%.3f) must be after in (%.3f)" % (where, end, start))
     layer = {"text": text, "in": start, "out": end, "style": raw.get("style", "bubble")}
+    if raw.get("z") is not None:
+        value = raw["z"]
+        try:
+            depth = int(value)
+        except (TypeError, ValueError):
+            raise SystemExit("%s: z must be a whole number, got %r" % (where, value))
+        if float(value) != depth:
+            raise SystemExit("%s: z must be a whole number, got %r" % (where, value))
+        layer["z"] = depth
+    else:
+        layer["z"] = 0
     if layer["style"] not in STYLES:
         raise SystemExit("%s: style must be one of %s" % (where, ", ".join(STYLES)))
     for key in ("y", "font_size"):
@@ -47,16 +58,23 @@ def _layer(raw, index, path):
     return layer
 
 
-def load(path):
-    """Read a captions file. Fails loudly on bad JSON, a missing list, or a bad layer."""
-    if not os.path.exists(path):
-        raise SystemExit("captions file not found: %s" % path)
-    try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except json.JSONDecodeError as err:
-        raise SystemExit("%s is not valid JSON: %s" % (path, err))
-    raw = data.get("captions") if isinstance(data, dict) else data
+def load(source):
+    """Read captions from a file path or an inline list of layers.
+
+    A list is what a batch plan row carries, so a plan can hold its own lines without a
+    second file. Either way every layer is validated here, before any frame is rendered."""
+    if isinstance(source, (list, tuple)):
+        raw, path = list(source), "inline captions"
+    else:
+        path = source
+        if not os.path.exists(path):
+            raise SystemExit("captions file not found: %s" % path)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except json.JSONDecodeError as err:
+            raise SystemExit("%s is not valid JSON: %s" % (path, err))
+        raw = data.get("captions") if isinstance(data, dict) else data
     if not isinstance(raw, list) or not raw:
         raise SystemExit('%s needs a non-empty "captions" list' % path)
     return [_layer(item, i, path) for i, item in enumerate(raw)]

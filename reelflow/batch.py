@@ -72,6 +72,11 @@ def _row(raw, index, path, seen_outputs, base_dir, plan_dir):
             raise SystemExit('%s is missing "%s"' % (where, required))
     if raw.get("text") and raw.get("captions"):
         raise SystemExit("%s has both text and captions; a row uses one or the other" % where)
+    if isinstance(raw.get("captions"), (list, tuple)):
+        for position, item in enumerate(raw["captions"], 1):
+            if not isinstance(item, dict):
+                raise SystemExit("%s: captions entry %d must be an object, got %r"
+                                 % (where, position, item))
     for key in NUMBERS:
         if raw.get(key) is not None:
             try:
