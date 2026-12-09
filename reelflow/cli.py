@@ -151,9 +151,16 @@ def build(args):
         if os.path.isdir(frames_dir):
             shutil.rmtree(frames_dir)
         print("[2/5] frames %dx%d" % (frame_w, frame_h), flush=True)
-        frames = media.extract_frames(source, frame_w, frame_h, frames_dir,
-                                      fps=video["fps"], seconds=slice_len, start=slice_start)
-        print("      %d frames" % len(frames), flush=True)
+        expected = int(round((slice_len if slice_len is not None else info["duration"]) * video["fps"]))
+        existing = sorted(os.path.join(frames_dir, f) for f in os.listdir(frames_dir)
+                          if f.endswith(".png")) if os.path.isdir(frames_dir) else []
+        if stage == "all" and existing and len(existing) == expected:
+            frames = existing
+            print("      reusing %d frames already in %s" % (len(frames), frames_dir), flush=True)
+        else:
+            frames = media.extract_frames(source, frame_w, frame_h, frames_dir,
+                                          fps=video["fps"], seconds=slice_len, start=slice_start)
+            print("      %d frames" % len(frames), flush=True)
     else:
         if not os.path.isdir(frames_dir):
             raise SystemExit("no frames in %s; run --stage all or --stage frames first" % frames_dir)
