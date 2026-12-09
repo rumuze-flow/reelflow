@@ -35,6 +35,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
           pytest -q
+      - name: the batch smoke passes on the tag
+        # the suite alone did not catch a broken `reel batch` in 0.7.0, so the tag has to
+        # build the example plan before anything is published
+        run: |
+          ./examples/make_sample.sh examples/sample.mp4
+          reel batch --plan examples/plan.json --out-dir reels --fps 15
+          test -s reels/reel-01.mp4
+          test -s reels/reel-02.mp4
+          test -s reels/reel-02.mp4.sheet.png
       - name: build and check the artefacts
         run: |
           python3 -m pip install --upgrade build twine
