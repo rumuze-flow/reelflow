@@ -1,0 +1,95 @@
+"""Composite frames onto the background and encode the reel."""
+import os
+
+import cv2
+import numpy as np
+from PIL import Image, ImageFilter
+
+from . import media
+
+
+def _frame_paths(frames):
+    return frames
+
+
+def composite(frames, plate, cfg, outdir, alpha=None, scale=1.0, anchor="band",
+              background="plate-blur", offset=0):
+    """Write one finished 1080x1920 frame per input frame. Returns the output paths."""
+    os.makedirs(outdir, exist_ok=True)
+    video = cfg["video"]
+    width, height = video["width"], video["height"]
+    band = cfg["template"]["band"]
+    by, bh = band["y"], band["height"]
+    written = []
+
+    if background == "clip":
+        for i, frame in enumerate(frames, 1):
+            out = os.path.join(outdir, "%04d.png" % (offset + i))
+            Image.open(frame).convert("RGB").save(out)
+            written.append(out)
+        return written
+
+    from .overlay import seat_shadow
+    seat = seat_shadow(cfg) if background.startswith("plate") else None
+
+    if alpha is None:
+        # whole band of footage, hard edge with a soft seat shadow (the v16 look)
+        for i, frame in enumerate(frames, 1):
+            canvas = plate.copy().convert("RGBA")
+            if seat is not None:
+                canvas = Image.alpha_composite(canvas, seat)
+            band_img = Image.open(frame).convert("RGB").resize((width, bh), Image.LANCZOS)
+            canvas.paste(band_img, (0, by))
+            out = os.path.join(outdir, "%04d.png" % (offset + i))
+            canvas.convert("RGB").save(out)
+            written.append(out)
+        return written
+
+    # cut-out: scaled subject over the plate, soft shadow underneath
+    scaled_h = int(round(bh * scale))
+    scaled_w = int(round(width * scale))
+    x0 = (width - scaled_w) // 2
+    y0 = (by + bh - scaled_h) if anchor == "band" else (height - scaled_h)
+    window = np.ones((scaled_h, 1), np.float32)
+    edge = min(40, scaled_h // 4)
+    window[:edge, 0] = np.linspace(0, 1, edge)
+    window[-edge:, 0] = np.linspace(1, 0, edge)
+
+    for i, frame in enumerate(frames, 1):
+        a = alpha[i - 1]
+        fg = Image.open(frame).convert("RGB").resize((scaled_w, scaled_h), Image.LANCZOS)
+        am = cv2.resize(a, (scaled_w, scaled_h), interpolation=cv2.INTER_LINEAR) * window
+        shadow = cv2.GaussianBlur(am, (0, 0), 24) * 0.20
+        shift = np.pad(shadow, ((8, 0), (0, 0)))[:scaled_h]
+        canvas = np.array(plate.convert("RGB")).astype(np.float32)
+        sy0, sy1 = max(0, y0), min(height, y0 + scaled_h)
+        sx0, sx1 = max(0, x0), min(width, x0 + scaled_w)
+        canvas[sy0:sy1, sx0:sx1] *= (1 - shift[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0])[..., None]
+        patch = np.array(fg).astype(np.float32)
+        region = canvas[sy0:sy1, sx0:sx1]
+        am_cut = am[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0][..., None]
+        canvas[sy0:sy1, sx0:sx1] = patch[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0] * am_cut + region * (1 - am_cut)
+        out = os.path.join(outdir, "%04d.png" % (offset + i))
+        Image.fromarray(np.clip(canvas, 0, 255).astype(np.uint8)).save(out)
+        written.append(out)
+    return written
+
+
+def encode(frame_dir, source, out_path, cfg, has_audio=True):
+    media.need("ffmpeg")
+    video = cfg["video"]
+    cmd = ["ffmpeg", "-y", "-v", "error",
+           "-framerate", str(video["fps"]),
+           "-i", os.path.join(frame_dir, "%04d.png"),
+           "-i", source,
+           "-map", "0:v:0"]
+    if has_audio:
+        cmd += ["-map", "1:a:0"]
+    cmd += ["-c:v", video["codec"], "-crf", str(video["crf"]), "-preset", video["preset"],
+            "-pix_fmt", video["pix_fmt"], "-movflags", video["movflags"],
+            "-r", str(video["fps"])]
+    if has_audio:
+        cmd += ["-c:a", "aac", "-b:a", "160k"]
+    cmd += ["-shortest", out_path]
+    media.run(cmd, "encode")
+    return out_path

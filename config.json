@@ -1,0 +1,31 @@
+{
+  "brand": { "name": "brand", "colors": { "bubble_text": "#111426" } },
+  "assets": {
+    "plate": "assets/plate.png",
+    "mark": "assets/mark.png",
+    "font": "assets/NotoSansArabic-Bold.ttf"
+  },
+  "video": {
+    "width": 1080, "height": 1920, "fps": 30,
+    "codec": "libx264", "crf": 18, "preset": "medium",
+    "pix_fmt": "yuv420p", "movflags": "+faststart"
+  },
+  "template": {
+    "background": "plate-blur",
+    "cutout": true,
+    "cutout_scale": 1.0,
+    "cutout_anchor": "band",
+    "band": { "y": 740, "height": 602, "width": 1080 },
+    "bubble": { "y": 240, "font_size": 56, "radius": 46, "box_width": 900, "padding": 54, "tail": 56 },
+    "watermark": { "on": true, "x": 62, "y": 1576, "size": 92, "opacity": 0.9 },
+    "brand_mark": { "on": true, "x": 403, "y": 565, "height": 137 }
+  },
+  "matte": {
+    "model": "u2net_human_seg",
+    "median_frames": 3,
+    "feather_px": 0.8,
+    "top_fade_px": 55,
+    "bottom_fade_px": 90,
+    "shadow_opacity": 0.20
+  }
+}

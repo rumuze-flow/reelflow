@@ -1,0 +1,145 @@
+# reelkit
+
+Build a branded vertical reel (1080x1920, H.264, 30fps) from any source clip with one command:
+
+```
+reel build --in clip.mp4 --text "your caption line" --out reel.mp4
+```
+
+The source clip is cut to a band, optionally segmented so only the person survives (the clip's own
+background is dropped), composited onto a still plate, and finished with a caption bubble, a brand
+mark above the footage and a corner watermark. Audio comes from the source clip, untouched.
+
+Everything visual lives in `config.json` and `assets/`, so the same tool builds a different brand by
+swapping the config.
+
+## Requirements
+
+- Python 3.9+
+- `ffmpeg` and `ffprobe` on `PATH`
+- `yt-dlp` on `PATH` only if you pass a URL instead of a file
+- The cut-out needs `rembg` + `onnxruntime` (`pip install "reelkit[cutout]"`)
+
+## Install
+
+```
+git clone <this repo> && cd reelkit
+python -m pip install -e ".[cutout]"
+```
+
+## Quickstart
+
+```
+reel build --in /path/to/clip.mp4 --text "لما المدير يقولي انت ابن الشركه" --out out/reel.mp4
+```
+
+```
+[1/5] source
+      1936x1078 30.0fps 5.57s audio=True
+[2/5] frames 1080x602
+      167 frames
+[3/5] matte (167 frames)
+  matte 20/167
+  ...
+      flicker mean 0.0097 max 0.0627
+[4/5] composite
+[5/5] encode
+done: /path/to/out/reel.mp4 (1.01 MB, 167 frames)
+```
+
+A URL works the same way (`--in https://www.facebook.com/reel/...`); it is downloaded with yt-dlp.
+
+## Flags
+
+| Flag | Default | What it does |
+| --- | --- | --- |
+| `--in` | required | Local video file or public share URL |
+| `--text` | `""` | Caption inside the bubble |
+| `--out` | required | Output mp4 path |
+| `--cutout` / `--no-cutout` | on | Segment the person and drop the clip's background. `--no-cutout` keeps the whole footage band |
+| `--background` | `plate-blur` | `plate-blur` (plate with a soft wall blur), `plate` (plate untouched), `clip` (the clip fills the whole frame, no plate, no cut-out) |
+| `--band Y:H` | `740:602` | Where the footage band sits in the 1080x1920 frame, and how tall it is |
+| `--bubble-y` | `240` | Top edge of the caption bubble in px |
+| `--font-size` | `56` | Maximum caption size; it shrinks to fit the bubble |
+| `--watermark` / `--no-watermark` | on | Corner watermark |
+| `--brand-mark` / `--no-brand-mark` | on | Brand mark drawn above the footage |
+| `--no-bubble` | off | Skip the caption bubble entirely |
+| `--cutout-scale` | `1.0` | Scale the cut-out subject. `1.0` = band size, `1.7` = fills the frame |
+| `--cutout-anchor` | `band` | `band` aligns the subject's feet to the band bottom, `frame` to the frame bottom |
+| `--model` | `u2net_human_seg` | rembg model used for the matte |
+| `--matte-median` | `3` | Temporal median window in frames (kills flicker) |
+| `--matte-feather` | `0.8` | Edge feather in px |
+| `--matte-top-fade` | `55` | Fade the top of the subject over N px |
+| `--matte-bottom-fade` | `90` | Fade the bottom of the subject over N px |
+| `--no-matte-largest-region` | off | Keep every segmented blob instead of the largest |
+| `--no-matte-fill-holes` | off | Do not fill holes inside the subject |
+| `--seconds` | full clip | Trim the source to N seconds |
+| `--fps`, `--crf`, `--preset` | `30`, `18`, `medium` | Encode overrides |
+| `--work` | `<out>.work` | Working directory (frames, masks, overlay) |
+
+Every failure exits non-zero with the command that failed and the tool's stderr tail. Missing
+assets, a missing binary and a band taller than the frame all stop the build before any encoding.
+
+## The config
+
+`config.json` holds three things:
+
+- `assets`: `plate.png` (1080x1920 background), `mark.png` (square transparent brand mark, used both
+  above the footage and as the watermark), and a `.ttf` with Arabic shaping (a Noto Sans Arabic Bold
+  ships in `assets/`).
+- `template`: band geometry, bubble geometry, watermark and mark placement, background mode, cut-out
+  scale and anchor, and the matte defaults.
+- `video`: codec, crf, preset, pix_fmt, fps, faststart.
+
+`brand_mark` is placed by the top-left corner of the mark's visible pixels (`x`, `y`) and its rendered
+height, so it can be lined up with a mark printed on the plate.
+
+## What the matte needs from a source clip
+
+The cut-out runs a person-segmentation model on every frame, then keeps the largest region, fills
+holes, takes a 3-frame median and feathers the edge. That is enough for a calm scene. It is not
+magic, and these are the cases where it shows:
+
+- **Wide night shots with a bright background** leave a halo or a dark fringe on the silhouette,
+  because the source's edge pixels are already mixed with the background.
+- **A subject touching the frame edge** (head cropped at the top, chest cropped at the bottom) cannot
+  be recovered. The fades (`--matte-top-fade`, `--matte-bottom-fade`) dissolve the cut edge instead
+  of leaving a hard line. A clip with the whole body inside the frame composites cleanly.
+- **Similar colour between subject and background** (a dark coat on a dark wall) loses the edge.
+- **Fast motion** makes the mask wobble frame to frame; the temporal median helps, but a locked-off
+  or slowly moving camera is much better.
+- **Anything baked into the footage** over the subject (a sticker, an on-screen emoji, a caption)
+  ships inside the matte. Nothing can remove it without painting it out.
+
+Rule of thumb: a clip where the person is fully in frame, lit from the front, against a wall that is
+visibly a different brightness composites well. A wide shot of a night street does not.
+
+## Long clips and resumable builds
+
+A cut-out pass costs about 1.1 s per frame on a laptop CPU, so a one minute clip is about 30 minutes of
+work. The build is resumable, and each stage reuses what is already on disk:
+
+```
+reel build --in clip.mp4 --text "..." --out out.mp4 --stage frames
+reel build --in clip.mp4 --text "..." --out out.mp4 --stage matte --matte-start 0 --matte-end 80
+reel build --in clip.mp4 --text "..." --out out.mp4 --stage matte --matte-start 80 --matte-end 160
+reel build --in clip.mp4 --text "..." --out out.mp4 --stage rest
+```
+
+`--stage rest` composites and encodes from the frames and masks already in `<out>.work`. For very
+long clips the composite can also be split with `--frame-start` / `--frame-end` plus `--no-encode`,
+then encoded with `--frame-start <last> --frame-end <last>`.
+
+## Tests
+
+```
+pip install -e ".[dev]"
+pytest -q
+```
+
+The tests cover config loading and asset resolution, overlay geometry, and argument parsing. They do
+not run ffmpeg or a segmentation model, so they finish in about a second and run on any clean runner.
+
+## License
+
+Apache-2.0. See `LICENSE`.

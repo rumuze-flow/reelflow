@@ -1,0 +1,3 @@
+assets/NotoSansArabic-Bold.ttf is Noto Sans Arabic, Copyright 2022 The Noto Project Authors,
+licensed under the SIL Open Font License, Version 1.1 (https://scripts.sil.org/OFL).
+The font is redistributed here under that license; it is not covered by this project's Apache-2.0.

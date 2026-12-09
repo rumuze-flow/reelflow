@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""reelkit command line.
+
+    reel build --in clip.mp4 --text "..." --out reel.mp4
+
+Everything about the template (plate, mark, font, band, bubble, watermark, encode
+settings) lives in config.json next to this file.
+"""
+import argparse
+import os
+import shutil
+import sys
+
+from . import config, matte, media, overlay, plate, render
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def parse_band(value):
+    try:
+        y, h = value.split(":")
+        return int(y), int(h)
+    except ValueError:
+        raise SystemExit("--band wants Y:H, e.g. 740:602")
+
+
+def build(args):
+    if args.config:
+        root = os.path.abspath(args.config)
+        root = root if os.path.isdir(root) else os.path.dirname(root)
+    else:
+        root = ROOT
+    cfg = config.load(root)
+    template = cfg["template"]
+    video = cfg["video"]
+
+    for binary in ("ffmpeg", "ffprobe"):
+        media.need(binary)
+    if not args.text and not args.no_bubble:
+        raise SystemExit("--text is required (or pass --no-bubble)")
+
+    out_path = os.path.abspath(args.out)
+    work = args.work or (out_path + ".work")
+    os.makedirs(work, exist_ok=True)
+
+    background = args.background or template["background"]
+    cutout = template["cutout"] if args.cutout is None else args.cutout
+    if cutout and background == "clip":
+        raise SystemExit("--cutout cannot be combined with --background clip "
+                         "(the clip is the background in that mode)")
+
+    band_y, band_h = (parse_band(args.band) if args.band
+                      else (template["band"]["y"], template["band"]["height"]))
+    if band_y + band_h > video["height"]:
+        raise SystemExit("band %d+%d is taller than the %dpx frame" % (band_y, band_h, video["height"]))
+    template["band"]["y"], template["band"]["height"] = band_y, band_h
+
+    if args.font_size:
+        template["bubble"]["font_size"] = args.font_size
+    matte_cfg = cfg["matte"]
+    args.matte_median = matte_cfg["median_frames"] if args.matte_median is None else args.matte_median
+    args.matte_feather = matte_cfg["feather_px"] if args.matte_feather is None else args.matte_feather
+    args.matte_top_fade = matte_cfg["top_fade_px"] if args.matte_top_fade is None else args.matte_top_fade
+    args.matte_bottom_fade = matte_cfg["bottom_fade_px"] if args.matte_bottom_fade is None else args.matte_bottom_fade
+    if args.model is None:
+        args.model = matte_cfg["model"]
+    if args.cutout_scale is None:
+        args.cutout_scale = template.get("cutout_scale", 1.0)
+    if args.cutout_anchor is None:
+        args.cutout_anchor = template.get("cutout_anchor", "band")
+    if args.fps:
+        video["fps"] = args.fps
+    if args.crf:
+        video["crf"] = args.crf
+    if args.preset:
+        video["preset"] = args.preset
+
+    print("[1/5] source", flush=True)
+    source = media.resolve_source(args.inp, work)
+    info = media.probe(source)
+    print("      %dx%d %.1ffps %.2fs audio=%s"
+          % (info["width"], info["height"], info["fps"], info["duration"], info["has_audio"]), flush=True)
+
+    frame_w, frame_h = (video["width"], video["height"]) if background == "clip" \
+        else (template["band"]["width"], band_h)
+    frames_dir = os.path.join(work, "frames")
+    stage = args.stage
+    if stage in ("all", "frames"):
+        if os.path.isdir(frames_dir):
+            shutil.rmtree(frames_dir)
+        print("[2/5] frames %dx%d" % (frame_w, frame_h), flush=True)
+        frames = media.extract_frames(source, frame_w, frame_h, frames_dir,
+                                      fps=video["fps"], seconds=args.seconds)
+        print("      %d frames" % len(frames), flush=True)
+    else:
+        if not os.path.isdir(frames_dir):
+            raise SystemExit("no frames in %s; run --stage all or --stage frames first" % frames_dir)
+        frames = sorted(os.path.join(frames_dir, f) for f in os.listdir(frames_dir)
+                        if f.endswith(".png"))
+        if not frames:
+            raise SystemExit("no frames in %s" % frames_dir)
+    if stage == "frames":
+        print("stage frames done: %d frames in %s" % (len(frames), frames_dir), flush=True)
+        return out_path
+
+    alpha = None
+    masks_dir = os.path.join(work, "masks")
+    if cutout:
+        start = max(0, args.matte_start)
+        end = len(frames) if args.matte_end is None else min(len(frames), args.matte_end)
+        if stage in ("all", "matte"):
+            print("[3/5] matte frames %d..%d of %d" % (start, end, len(frames)), flush=True)
+            os.makedirs(masks_dir, exist_ok=True)
+            matte.segment(frames[start:end], masks_dir, model=args.model, offset=start)
+            if stage == "matte":
+                done = len([f for f in os.listdir(masks_dir) if f.endswith(".png")])
+                print("stage matte done: %d/%d masks" % (done, len(frames)), flush=True)
+                return out_path
+        masks = sorted(os.path.join(masks_dir, f) for f in os.listdir(masks_dir)
+                       if f.endswith(".png"))
+        if len(masks) != len(frames):
+            raise SystemExit("have %d masks for %d frames; finish the matte stage first"
+                             % (len(masks), len(frames)))
+        stack = matte.clean(masks, (frame_h, frame_w),
+                            largest_region=args.matte_largest_region,
+                            fill_holes=args.matte_fill_holes)
+        alpha, stats = matte.stabilise(stack,
+                                       median_frames=args.matte_median,
+                                       feather_px=args.matte_feather,
+                                       top_fade=args.matte_top_fade,
+                                       bottom_fade=args.matte_bottom_fade)
+        print("      flicker mean %.4f max %.4f" % (stats["flicker_mean"], stats["flicker_max"]), flush=True)
+    elif stage == "matte":
+        raise SystemExit("cut-out is off; there is nothing to matte")
+    else:
+        print("[3/5] no cut-out (whole band)", flush=True)
+
+    print("[4/5] composite", flush=True)
+    bg = plate.build(cfg, background, frames)
+    fs = max(0, args.frame_start)
+    fe = len(frames) if args.frame_end is None else min(len(frames), args.frame_end)
+    comp_dir = os.path.join(work, "comp")
+    final_dir = os.path.join(work, "final")
+    if fs == 0:
+        for d in (comp_dir, final_dir):
+            if os.path.isdir(d):
+                shutil.rmtree(d)
+    os.makedirs(comp_dir, exist_ok=True)
+    os.makedirs(final_dir, exist_ok=True)
+    written = render.composite(frames[fs:fe], bg, cfg, comp_dir,
+                               alpha=(alpha[fs:fe] if alpha is not None else None),
+                               scale=args.cutout_scale, anchor=args.cutout_anchor,
+                               background=background, offset=fs)
+
+    ov = overlay.build(cfg, "" if args.no_bubble else args.text,
+                       bubble_y=args.bubble_y, font_size=args.font_size,
+                       watermark=args.watermark, brand_mark=args.brand_mark)
+    ov.save(os.path.join(work, "overlay.png"))
+    from PIL import Image
+    for i, path in enumerate(written, 1):
+        base = Image.open(path).convert("RGBA")
+        Image.alpha_composite(base, ov).convert("RGB").save(os.path.join(final_dir, "%04d.png" % (fs + i)))
+    if args.no_encode:
+        print("composite done for frames %d..%d (%d written)" % (fs, fe, len(written)), flush=True)
+        return out_path
+
+    print("[5/5] encode", flush=True)
+    render.encode(final_dir, source, out_path, cfg, has_audio=info["has_audio"])
+    size_mb = os.path.getsize(out_path) / 1e6
+    print("done: %s (%.2f MB, %d frames)" % (out_path, size_mb, len(written)), flush=True)
+    return out_path
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="reel", description="reelkit - branded vertical reel builder")
+    sub = parser.add_subparsers(dest="command", required=True)
+    b = sub.add_parser("build", help="build one reel")
+    b.add_argument("--in", dest="inp", required=True, help="local video file or public share URL")
+    b.add_argument("--text", default="", help="caption line inside the bubble")
+    b.add_argument("--out", required=True, help="output mp4 path")
+    b.add_argument("--cutout", dest="cutout", action="store_true", default=None,
+                   help="segment the subject and drop the clip's background")
+    b.add_argument("--no-cutout", dest="cutout", action="store_false",
+                   help="keep the whole footage band (default)")
+    b.add_argument("--background", choices=["plate-blur", "plate", "clip"],
+                   help="plate-blur (default) | plate | clip (clip fills the frame)")
+    b.add_argument("--band", help="footage band as Y:H, default from config")
+    b.add_argument("--bubble-y", type=int, help="bubble top edge in px")
+    b.add_argument("--font-size", type=int, help="max caption font size in px")
+    b.add_argument("--watermark", dest="watermark", action="store_true", default=True,
+                   help="draw the watermark (default on)")
+    b.add_argument("--no-watermark", dest="watermark", action="store_false")
+    b.add_argument("--brand-mark", dest="brand_mark", action="store_true", default=True,
+                   help="draw the R mark above the footage (default on)")
+    b.add_argument("--no-brand-mark", dest="brand_mark", action="store_false")
+    b.add_argument("--no-bubble", action="store_true", help="skip the caption bubble")
+    b.add_argument("--cutout-scale", type=float, default=None,
+                   help="scale the cut-out subject (1.0 = band size, 1.7 = fills the frame)")
+    b.add_argument("--cutout-anchor", choices=["band", "frame"], default=None,
+                   help="align the subject's feet to the band bottom or the frame bottom")
+    b.add_argument("--model", default=None, help="rembg model for --cutout (default from config)")
+    b.add_argument("--matte-median", type=int, default=None, help="temporal median window in frames")
+    b.add_argument("--matte-feather", type=float, default=None, help="edge feather in px")
+    b.add_argument("--matte-top-fade", type=int, default=None, help="fade px at the top of the frame")
+    b.add_argument("--matte-bottom-fade", type=int, default=None, help="fade px at the bottom of the frame")
+    b.add_argument("--no-matte-largest-region", dest="matte_largest_region", action="store_false", default=True)
+    b.add_argument("--no-matte-fill-holes", dest="matte_fill_holes", action="store_false", default=True)
+    b.add_argument("--seconds", type=float, help="trim to N seconds")
+    b.add_argument("--fps", type=int, help="override output fps")
+    b.add_argument("--crf", type=int, help="override x264 crf")
+    b.add_argument("--preset", help="override x264 preset")
+    b.add_argument("--work", help="working directory (default: <out>.work)")
+    b.add_argument("--config", help="directory holding config.json and assets/ (default: repo root)")
+    b.add_argument("--stage", choices=["all", "frames", "matte", "rest"], default="all",
+                   help="run one stage and stop (resumable builds)")
+    b.add_argument("--matte-start", type=int, default=0, help="first frame index for --stage matte")
+    b.add_argument("--matte-end", type=int, default=None, help="last frame index for --stage matte")
+    b.add_argument("--frame-start", type=int, default=0, help="first frame to composite")
+    b.add_argument("--frame-end", type=int, default=None, help="last frame to composite")
+    b.add_argument("--no-encode", action="store_true", help="stop after compositing")
+    args = parser.parse_args(argv)
+    if args.command == "build":
+        build(args)
+
+
+if __name__ == "__main__":
+    main()
