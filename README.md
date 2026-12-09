@@ -65,7 +65,9 @@ A URL works the same way (`--in https://www.facebook.com/reel/...`); it is downl
 | Flag | Default | What it does |
 | --- | --- | --- |
 | `--in` | required | Local video file or public share URL |
-| `--text` | `""` | Caption inside the bubble |
+| `--text` | `""` | One caption inside the bubble |
+| `--captions` | none | JSON file of timed caption layers, for more than one line |
+| `--start`, `--end` | whole reel | When the `--text` line appears and disappears, in seconds |
 | `--out` | required | Output mp4 path |
 | `--cutout` / `--no-cutout` | on | Segment the person and drop the clip's background. `--no-cutout` keeps the whole footage band |
 | `--background` | `plate-blur` | `plate-blur` (plate with a soft wall blur), `plate` (plate untouched), `clip` (the clip fills the whole frame, no plate, no cut-out) |
@@ -137,6 +139,48 @@ magic, and these are the cases where it shows:
 
 Rule of thumb: a clip where the person is fully in frame, lit from the front, against a wall that is
 visibly a different brightness composites well. A wide shot of a night street does not.
+
+## Timed captions
+
+One line is fine, but a reel usually needs two: the setup and the punchline, each on screen for its
+own beat. A captions file does that:
+
+```json
+{"captions": [
+  {"text": "when the boss says", "in": 0.0, "out": 1.2},
+  {"text": "you are family now", "in": 1.2, "out": 2.4, "y": 620, "font_size": 48},
+  {"text": "but the salary says otherwise", "in": 2.4, "out": 3.0, "style": "plain"}
+]}
+```
+
+```
+reel build --in clip.mp4 --captions captions.json --out reel.mp4
+```
+
+Each layer takes:
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `text` | required | The line |
+| `in`, `out` | `0`, end of the reel | Seconds on screen. Layers may overlap; later layers draw on top |
+| `y` | `template.bubble.y` | Top edge of this layer |
+| `font_size` | `template.bubble.font_size` | Maximum size; it shrinks to fit |
+| `style` | `bubble` | `bubble` (white box, ink text) or `plain` (light text with a shadow, straight on the plate) |
+| `color` | ink for bubble, white for plain | Text colour as `#RRGGBB` |
+
+Two warnings are printed, not raised, because they are look problems rather than failures: a layer
+that reaches into the footage band, and a layer that lands on the brand mark. The numbers are in the
+warning so you can move the layer.
+
+A single line keeps the short form: `--text "..."` with optional `--start` and `--end`.
+
+### Fonts
+
+The brand pack carries two fonts and the tool picks by script: `assets.font` for Arabic (it needs
+shaping, so it is loaded through RAQM with right-to-left layout) and `assets.font_latin` for
+everything else. A pack with only the Arabic font renders Latin captions as empty boxes, so the build
+warns once when that happens. To use your own typeface, point `assets.font` / `assets.font_latin` at
+it and keep the licence next to it.
 
 ## Long clips and resumable builds
 

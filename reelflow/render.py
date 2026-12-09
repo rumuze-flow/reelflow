@@ -75,6 +75,23 @@ def composite(frames, plate, cfg, outdir, alpha=None, scale=1.0, anchor="band",
     return written
 
 
+def overlay_frames(paths, static, layer_images, fps, outdir, offset=0):
+    """Composite the static furniture plus every caption layer active at that frame's time."""
+    os.makedirs(outdir, exist_ok=True)
+    written = []
+    for i, path in enumerate(paths, 1):
+        t = (offset + i - 1) / float(fps)
+        canvas = Image.open(path).convert("RGBA")
+        canvas = Image.alpha_composite(canvas, static)
+        for layer, image in layer_images:
+            if layer["in"] <= t and (layer["out"] is None or t < layer["out"]):
+                canvas = Image.alpha_composite(canvas, image)
+        out = os.path.join(outdir, "%04d.png" % (offset + i))
+        canvas.convert("RGB").save(out)
+        written.append(out)
+    return written
+
+
 def encode(frame_dir, source, out_path, cfg, has_audio=True):
     media.need("ffmpeg")
     video = cfg["video"]

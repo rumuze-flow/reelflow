@@ -11,3 +11,10 @@ reel build --in /tmp/sample.mp4 --text "first build" --out /tmp/reel.mp4 --no-cu
 
 The synthetic clip has no person in it, so it exercises the band composite, the overlay and the
 encode, not the matte. For the matte, use a clip of your own with a person fully inside the frame.
+
+`captions.json` shows three timed layers: a setup line, a second line placed lower and smaller, and a
+plain line without a box. Use it with:
+
+```
+reel build --in /tmp/sample.mp4 --captions examples/captions.json --no-cutout --out /tmp/reel.mp4
+```
