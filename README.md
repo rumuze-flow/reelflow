@@ -357,10 +357,43 @@ everything else. A pack with only the Arabic font renders Latin captions as empt
 warns once when that happens. To use your own typeface, point `assets.font` / `assets.font_latin` at
 it and keep the licence next to it.
 
+## Looks: one flag instead of a dozen
+
+A look is a shipped preset for the template, matte and video sections. It only carries the keys it
+changes, so your pack keeps everything else:
+
+```
+reel build --in clip.mp4 --look meme --top "the line at the top" --captions words.json --out reel.mp4
+```
+
+`--look meme` is the talking-head look: plate background, subject cut out, a bubble at the top, the
+rolling caption numbers and a small watermark. `--look` and `--top` also work as batch row keys, so a
+plan can carry a whole reel per row.
+
+Write your own look as a JSON file in `reelflow/defaults/presets/`, or copy the package and edit
+`config.json` directly with `reel init DIR`. `--look no-such-name` lists the ones that exist.
+
+`--top` is the line that stays at the top for the whole reel, above the rolling layers, whatever
+their `z`.
+
+## The contact sheet
+
+Every build writes a contact sheet next to the reel: `<out>.sheet.png`, ten evenly spaced frames in a
+five by two grid. It is the fastest way to see that the captions sit where you meant, that nothing
+drifts, and that the subject is not clipped. `--no-contact-sheet` skips it, and
+`--contact-sheet PATH` writes it somewhere else.
+
 ## Long clips and resumable builds
 
 A cut-out pass costs about 1.1 s per frame on a laptop CPU, so a one minute clip is about 30 minutes of
-work. The build is resumable, and each stage reuses what is already on disk:
+work. The build is resumable, and each stage reuses what is already on disk. Frames already extracted
+are not extracted again, and only frames with no mask go through the segmenter, so an interrupted
+build picks up where it stopped instead of starting over.
+
+The alpha pass is also chunked against a memory budget, because the whole clip's soft matte at
+1080x1920 is about 2.7 GB for a fourteen second clip and a small machine will simply kill the process.
+`REELFLOW_MEMORY_BUDGET_MB` sets the budget (384 MB by default); the build prints the chunk it chose.
+You should not have to do this by hand:
 
 ```
 reel build --in clip.mp4 --text "..." --out out.mp4 --stage frames
