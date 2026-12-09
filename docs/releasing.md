@@ -8,7 +8,7 @@ not exist yet.
 
 ## The version lives in two places
 
-`pyproject.toml` (`version = "0.1.1"`) and `reelflow/__init__.py` (`__version__`). Packaging metadata
+`pyproject.toml` (`version = "0.1.2"`) and `reelflow/__init__.py` (`__version__`). Packaging metadata
 cannot read a Python constant, so both exist, and a test fails when they disagree. The tag and the changelog section carry the same number, and the
 workflow refuses to publish when the tag is not `v<version>`. Semantic versioning: major for a change
 that breaks an existing config, minor for a new flag, a new background mode or a new stage, patch for a
