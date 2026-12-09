@@ -15,7 +15,20 @@ def test_load_resolves_outputs_against_out_dir(tmp_path):
     path = plan(tmp_path, {"jobs": [{"in": "a.mp4", "text": "hi", "out": "a_out.mp4"}]})
     jobs = batch.load(path, out_dir=str(tmp_path / "reels"))
     assert jobs[0]["out"] == str(tmp_path / "reels" / "a_out.mp4")
-    assert jobs[0]["inp"] == "a.mp4"
+    assert jobs[0]["inp"] == str(tmp_path / "a.mp4")
+
+
+def test_inputs_and_captions_resolve_against_the_plan_directory(tmp_path):
+    path = plan(tmp_path, {"jobs": [{"in": "clips/a.mp4", "captions": "caps/a.json", "out": "a.mp4"}]})
+    jobs = batch.load(path, out_dir=str(tmp_path / "reels"))
+    assert jobs[0]["inp"] == str(tmp_path / "clips" / "a.mp4")
+    assert jobs[0]["captions"] == str(tmp_path / "caps" / "a.json")
+    assert jobs[0]["out"] == str(tmp_path / "reels" / "a.mp4")
+
+
+def test_urls_are_left_alone(tmp_path):
+    path = plan(tmp_path, {"jobs": [{"in": "https://example.com/reel/1", "out": "a.mp4", "text": "x"}]})
+    assert batch.load(path)[0]["inp"] == "https://example.com/reel/1"
 
 
 def test_unknown_key_names_the_row(tmp_path):

@@ -60,6 +60,38 @@ done: /path/to/out/reel.mp4 (1.01 MB, 167 frames)
 
 A URL works the same way (`--in https://www.facebook.com/reel/...`); it is downloaded with yt-dlp.
 
+## Worked examples
+
+One line, whole clip:
+
+```
+reel build --in clip.mp4 --text "when the boss says you are family" --out reel.mp4
+```
+
+Two timed lines that build a joke, then a plain line with no box:
+
+```
+reel build --in clip.mp4 --captions examples/captions.json --out reel.mp4
+```
+
+One beat out of a longer clip, second 5 to second 8:
+
+```
+reel build --in clip.mp4 --from 5 --to 8 --text "..." --out reel.mp4
+```
+
+A whole week from one file:
+
+```
+reel batch --plan examples/plan.json --out-dir reels/
+```
+
+A clip straight off a share link, with the brand pack of your own:
+
+```
+reel build --in https://www.facebook.com/reel/... --text "..." --out reel.mp4 --config my-brand
+```
+
 ## Flags
 
 | Flag | Default | What it does |
@@ -92,6 +124,10 @@ A URL works the same way (`--in https://www.facebook.com/reel/...`); it is downl
 | `--fps`, `--crf`, `--preset` | `30`, `18`, `medium` | Encode overrides |
 | `--work` | `<out>.work` | Working directory (frames, masks, overlay) |
 | `--config` | the packaged pack | Directory holding `config.json` and `assets/` |
+| `--stage` | `all` | `all`, `frames`, `matte` or `rest`: run one stage and stop (see resumable builds) |
+| `--matte-start`, `--matte-end` | whole clip | Frame range for `--stage matte` |
+| `--frame-start`, `--frame-end` | whole clip | Frame range for the composite pass |
+| `--no-encode` | off | Stop after compositing, before encoding |
 
 Every failure exits non-zero with the command that failed and the tool's stderr tail. Missing
 assets, a missing binary and a band taller than the frame all stop the build before any encoding.
@@ -121,6 +157,24 @@ in this repository.
 
 `brand_mark` is placed by the top-left corner of the mark's visible pixels (`x`, `y`) and its rendered
 height, so it can be lined up with a mark printed on the plate.
+
+## Honest limits
+
+These are the edges a stranger hits first, and they are deliberate rather than pending:
+
+- **Caption times are relative to the slice, not to the source clip.** `--from 5` makes the reel start
+  at zero, so a caption at `in: 1.0` appears one second into the reel, which is second 6 of the
+  source. Move the in point and the captions stay where you put them.
+- **A captions file written for a longer reel fails, it does not truncate.** If the slice is 2s and a
+  layer starts at 2.4s, the build stops with `caption 3 starts at 2.40s but the reel is 2.00s long`.
+  Silently dropping the last line of a joke would be worse than the error.
+- **The matte needs a person in the clip.** It is a person-segmentation model. On a clip with no
+  person, or a person smaller than the frame, the matte is garbage. `--no-cutout` is the honest choice
+  for that footage.
+- **A captions file, a brand pack and a plan are all validated before work starts**, but a build that
+  fails on frame 900 has already spent the time. The resumable stages below exist for that.
+- **Nothing here removes something baked into the footage** (an on-screen emoji, a sticker, a caption
+  burned in by the source). It ships inside the cut-out.
 
 ## What the matte needs from a source clip
 

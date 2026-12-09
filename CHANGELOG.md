@@ -1,22 +1,23 @@
 # Changelog
 
-## v0.1.2 - 2026-12-09
+## v0.4.1 - 2026-12-09
 
-- `requires-python` is 3.10, which is what CI runs. The 3.9 claim was never tested, and the runner
-  image no longer offers 3.9 to test against.
-- `SECURITY.md` says how to report a vulnerability privately; GitHub private vulnerability reporting
-  is enabled on the repository.
-- The release workflow asks PyPI before uploading and skips a version that is already there, so a
-  re-pointed tag no longer turns into a failed run.
+Consolidation, no new features.
 
-## v0.1.1 - 2026-12-09
+- README documents every flag, gives one worked example per feature (single line, timed captions,
+  trim, batch, share URL), and collects the honest limits in one place: caption times are relative to
+  the slice, a captions file written for a longer reel fails instead of truncating, and the matte needs
+  a clip with a person in it.
+- `examples/plan.json` is a runnable two row batch against the synthesised sample, with
+  `examples/captions-batch.json` for its second row.
+- CI gained a smoke job that builds the example plan end to end, so the batch path is exercised on
+  every push rather than only described.
+- Paths inside a plan (`in`, `captions`, `work`) resolve against the plan file, so a plan is
+  self-contained wherever it is run from. URLs are left alone.
+- Changelog entries carry dates and run newest first.
 
-- `reel --version` reports the installed version.
-- The package metadata links the repository, the issues and this changelog, so the PyPI page has
-  somewhere to go.
-- No change to the pipeline or to the config format.
+## v0.4.0 - 2026-12-09
 
-## v0.4.0 - unreleased
 
 Batch builds.
 
@@ -28,7 +29,8 @@ Batch builds.
   and is never renamed, so a partial set cannot look complete.
 - `--config`, `--crf`, `--preset`, `--fps` set per-run defaults that rows can override.
 
-## v0.3.0 - unreleased
+## v0.3.0 - 2026-12-09
+
 
 Choose the moment.
 
@@ -38,7 +40,8 @@ Choose the moment.
 - Bad windows (past the end, end before start, `--to` together with `--seconds`) fail with the numbers.
 - Caption layers are fitted to the slice length, not the original clip length.
 
-## v0.2.0 - unreleased
+## v0.2.0 - 2026-12-09
+
 
 Multi-layer timed captions.
 
@@ -55,7 +58,26 @@ Multi-layer timed captions.
 - Warnings for a caption that reaches into the footage band or lands on the brand mark.
 - `render.overlay_frames` composites the static furniture plus every layer active at that frame.
 
+## v0.1.2 - 2026-12-09
+
+
+- `requires-python` is 3.10, which is what CI runs. The 3.9 claim was never tested, and the runner
+  image no longer offers 3.9 to test against.
+- `SECURITY.md` says how to report a vulnerability privately; GitHub private vulnerability reporting
+  is enabled on the repository.
+- The release workflow asks PyPI before uploading and skips a version that is already there, so a
+  re-pointed tag no longer turns into a failed run.
+
+## v0.1.1 - 2026-12-09
+
+
+- `reel --version` reports the installed version.
+- The package metadata links the repository, the issues and this changelog, so the PyPI page has
+  somewhere to go.
+- No change to the pipeline or to the config format.
+
 ## v0.1.0 - 2026-12-09
+
 
 First tagged build.
 

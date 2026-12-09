@@ -9,10 +9,9 @@
     },
     {
       "in": "sample.mp4",
-      "captions": "captions.json",
+      "captions": "captions-batch.json",
       "out": "reel-02.mp4",
-      "from": 1,
-      "to": 3,
+      "seconds": 2,
       "cutout": false
     }
   ]

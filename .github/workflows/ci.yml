@@ -21,3 +21,25 @@ jobs:
           pip install -e ".[dev]"
       - name: tests
         run: pytest -q
+
+  smoke:
+    # exercises the batch path end to end on the synthetic sample, so the example in
+    # examples/ is a test and not just a paragraph in the README
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: build the example plan
+        run: |
+          ./examples/make_sample.sh examples/sample.mp4
+          reel batch --plan examples/plan.json --out-dir reels --fps 15
+          test -s reels/reel-01.mp4
+          test -s reels/reel-02.mp4
+          ffprobe -v error -show_entries stream=width,height -of csv=p=0 reels/reel-02.mp4

@@ -49,7 +49,16 @@ BACKGROUNDS = ("plate-blur", "plate", "clip")
 ANCHORS = ("band", "frame")
 
 
-def _row(raw, index, path, seen_outputs, base_dir):
+def _resolve(value, base):
+    """A plan is self-contained: its inputs, captions and work dirs are relative to the plan."""
+    if not value or not isinstance(value, str):
+        return value
+    if value.startswith(("http://", "https://")) or os.path.isabs(value):
+        return value
+    return os.path.abspath(os.path.join(base, value))
+
+
+def _row(raw, index, path, seen_outputs, base_dir, plan_dir):
     where = "%s: row %d" % (path, index + 1)
     if not isinstance(raw, dict):
         raise SystemExit("%s must be an object" % where)
@@ -85,6 +94,9 @@ def _row(raw, index, path, seen_outputs, base_dir):
     seen_outputs[out] = index + 1
     options = {ROW_KEYS[key]: value for key, value in raw.items() if key in ROW_KEYS}
     options["out"] = out
+    for key in ("inp", "captions", "work"):
+        if key in options:
+            options[key] = _resolve(options[key], plan_dir)
     return options
 
 
@@ -100,9 +112,10 @@ def load(path, out_dir=None):
     raw_jobs = data.get("jobs") if isinstance(data, dict) else data
     if not isinstance(raw_jobs, list) or not raw_jobs:
         raise SystemExit('%s needs a non-empty "jobs" list' % path)
-    base_dir = os.path.abspath(out_dir or os.path.dirname(os.path.abspath(path)))
+    plan_dir = os.path.dirname(os.path.abspath(path))
+    base_dir = os.path.abspath(out_dir or plan_dir)
     seen = {}
-    return [_row(raw, i, path, seen, base_dir) for i, raw in enumerate(raw_jobs)]
+    return [_row(raw, i, path, seen, base_dir, plan_dir) for i, raw in enumerate(raw_jobs)]
 
 
 def run(jobs, build, defaults, out_dir, plan_path="plan"):

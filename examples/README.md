@@ -19,11 +19,17 @@ plain line without a box. Use it with:
 reel build --in /tmp/sample.mp4 --captions examples/captions.json --no-cutout --out /tmp/reel.mp4
 ```
 
-`plan.json` is a two row batch plan that points at the synthetic sample clip. Build both reels with:
+`plan.json` is a two row batch plan that points at the synthetic sample clip, and `captions-batch.json`
+is the two line captions file its second row uses. Run it from this directory so `sample.mp4` resolves:
 
 ```
-./examples/make_sample.sh /tmp/sample.mp4
-cd /tmp && reel batch --plan /path/to/reelflow/examples/plan.json --out-dir /tmp/reels
+./examples/make_sample.sh examples/sample.mp4
+reel batch --plan examples/plan.json --out-dir reels
+ls reels            # reel-01.mp4 reel-02.mp4
 ```
 
-It uses `cutout: false` because the synthetic clip has no person in it.
+Paths inside a plan resolve against the plan file, so `sample.mp4` and `captions-batch.json` are
+found next to it no matter which directory you run from.
+
+Both rows use `cutout: false` because the synthetic clip has no person in it. CI runs exactly this
+plan, so the batch path is exercised on every push rather than only described.

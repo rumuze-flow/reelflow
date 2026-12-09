@@ -1,0 +1,16 @@
+{
+  "captions": [
+    {
+      "text": "first beat",
+      "in": 0.0,
+      "out": 1.0
+    },
+    {
+      "text": "second beat",
+      "in": 1.0,
+      "out": 2.0,
+      "y": 620,
+      "font_size": 48
+    }
+  ]
+}
