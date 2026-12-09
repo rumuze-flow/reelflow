@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reelflow"
-version = "0.1.0"
+version = "0.1.1"
 description = "Build branded vertical reels (1080x1920) from a source clip: plate, caption bubble, watermark, optional subject cut-out."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -17,6 +17,12 @@ classifiers = [
   "Topic :: Multimedia :: Video",
 ]
 dependencies = ["pillow>=10", "numpy>=1.24", "opencv-python-headless>=4.8"]
+
+[project.urls]
+Homepage = "https://github.com/rumuze-flow/reelflow"
+Repository = "https://github.com/rumuze-flow/reelflow"
+Issues = "https://github.com/rumuze-flow/reelflow/issues"
+Changelog = "https://github.com/rumuze-flow/reelflow/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 cutout = ["rembg>=2.0", "onnxruntime>=1.16"]

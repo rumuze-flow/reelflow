@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.1 - 2026-12-09
+
+- `reel --version` reports the installed version.
+- The package metadata links the repository, the issues and this changelog, so the PyPI page has
+  somewhere to go.
+- No change to the pipeline or to the config format.
+
 ## v0.1.0 - 2026-12-09
 
 First tagged build.
