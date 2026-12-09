@@ -43,8 +43,11 @@ ROW_KEYS = {
     "crf": "crf",
     "preset": "preset",
     "work": "work",
+    "words": "words",
+    "chunk": "chunk",
 }
-NUMBERS = ("start", "end", "from", "to", "seconds", "bubble_y", "font_size", "cutout_scale", "fps", "crf")
+NUMBERS = ("start", "end", "from", "to", "seconds", "bubble_y", "font_size", "cutout_scale",
+           "fps", "crf", "chunk")
 BOOLEANS = ("cutout", "watermark", "brand_mark", "no_bubble")
 BACKGROUNDS = ("plate-blur", "plate", "clip")
 ANCHORS = ("band", "frame")
@@ -72,6 +75,11 @@ def _row(raw, index, path, seen_outputs, base_dir, plan_dir):
             raise SystemExit('%s is missing "%s"' % (where, required))
     if raw.get("text") and raw.get("captions"):
         raise SystemExit("%s has both text and captions; a row uses one or the other" % where)
+    if raw.get("words") is not None:
+        for other in ("text", "captions"):
+            if raw.get(other):
+                raise SystemExit("%s has words together with %s; a row uses one or the other"
+                                 % (where, other))
     if isinstance(raw.get("captions"), (list, tuple)):
         for position, item in enumerate(raw["captions"], 1):
             if not isinstance(item, dict):
@@ -100,6 +108,13 @@ def _row(raw, index, path, seen_outputs, base_dir, plan_dir):
     seen_outputs[out] = index + 1
     options = {ROW_KEYS[key]: value for key, value in raw.items() if key in ROW_KEYS}
     options["out"] = out
+    if raw.get("words") is not None:
+        document = {"words": raw["words"]}
+        if raw.get("chunk") is not None:
+            document["chunk"] = raw["chunk"]
+        options["captions"] = document
+        options.pop("words", None)
+        options.pop("chunk", None)
     for key in ("inp", "captions", "work"):
         if key in options:
             options[key] = _resolve(options[key], plan_dir)

@@ -149,3 +149,13 @@ def test_inline_captions_must_be_a_list_of_objects(tmp_path):
     with pytest.raises(SystemExit) as err:
         batch.load(path)
     assert "row 1" in str(err.value)
+
+
+def test_a_row_can_carry_a_word_list(tmp_path):
+    path = plan(tmp_path, {"jobs": [{"in": "a.mp4", "out": "a.mp4", "chunk": 2,
+                                     "words": [{"word": "one", "start": 0, "end": 0.4},
+                                               {"word": "two", "start": 0.5, "end": 0.9}]}]})
+    jobs = batch.load(path)
+    assert isinstance(jobs[0]["captions"], dict)
+    assert jobs[0]["captions"]["chunk"] == 2
+    assert len(jobs[0]["captions"]["words"]) == 2

@@ -51,6 +51,12 @@
       "x": 403,
       "y": 565,
       "height": 137
+    },
+    "rolling": {
+      "y": 1450,
+      "font_size": 88,
+      "stroke": 9,
+      "max_width": 960
     }
   },
   "matte": {

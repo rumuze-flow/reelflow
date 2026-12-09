@@ -12,7 +12,8 @@ joke on one line and land it on another.
 import json
 import os
 
-STYLES = ("bubble", "plain")
+STYLES = ("bubble", "plain", "rolling")
+ROLLING_Z = 10
 
 
 def _number(value, where):
@@ -58,12 +59,111 @@ def _layer(raw, index, path):
     return layer
 
 
+def _word(raw, index, where):
+    spot = "%s: word %d" % (where, index)
+    if not isinstance(raw, dict):
+        raise SystemExit("%s must be an object with word, start and end" % spot)
+    text = (raw.get("word") or raw.get("text") or "").strip()
+    if not text:
+        raise SystemExit("%s has no word" % spot)
+    start = _number(raw.get("start"), spot + " start")
+    end = _number(raw.get("end"), spot + " end")
+    if end <= start:
+        raise SystemExit("%s: end (%.3f) must be after start (%.3f)" % (spot, end, start))
+    return {"word": text, "start": start, "end": end}
+
+
+def words_layers(words, chunk=3, style="rolling", z=ROLLING_Z):
+    """Turn a word list into caption layers of `chunk` words each.
+
+    A chunk stays on screen until the next chunk starts, so the line never blinks out
+    between words; the last chunk ends with its last word."""
+    ordered = sorted(words, key=lambda item: item["start"])
+    layers = []
+    for index in range(0, len(ordered), chunk):
+        group = ordered[index:index + chunk]
+        start = group[0]["start"]
+        if index + chunk < len(ordered):
+            end = ordered[index + chunk]["start"]
+        else:
+            end = group[-1]["end"]
+        layers.append({"text": " ".join(item["word"] for item in group),
+                       "in": start, "out": end, "style": style, "z": z})
+    return layers
+
+
+def _from_document(doc, where):
+    words = doc.get("words")
+    if not isinstance(words, list) or not words:
+        raise SystemExit('%s needs a non-empty "words" list' % where)
+    parsed = [_word(item, i, where) for i, item in enumerate(words, 1)]
+    chunk = int(_number(doc.get("chunk", 3), where + " chunk"))
+    if chunk < 1:
+        raise SystemExit("%s: chunk must be 1 or more, got %d" % (where, chunk))
+    style = doc.get("style", "rolling")
+    if style not in STYLES:
+        raise SystemExit("%s: style must be one of %s" % (where, ", ".join(STYLES)))
+    depth = int(_number(doc.get("z", ROLLING_Z), where + " z"))
+    return words_layers(parsed, chunk=chunk, style=style, z=depth)
+
+
+def _split_segment(segment):
+    """A segment with no word timings: split its text evenly across its span."""
+    text = (segment.get("text") or "").strip()
+    if not text:
+        return []
+    start = _number(segment.get("start", 0), "segment start")
+    end = _number(segment.get("end", start), "segment end")
+    tokens = text.split()
+    step = (end - start) / float(len(tokens)) if tokens else 0.0
+    return [{"word": token, "start": start + i * step, "end": start + (i + 1) * step}
+            for i, token in enumerate(tokens)]
+
+
+def from_asr(payload):
+    """Read word timings out of a transcript from any ASR, without depending on one.
+
+    Understands a whisper-style object with `segments[].words`, a flat list of
+    `{word, start, end}`, and segments that only carry `text` plus a span."""
+    raw = []
+    if isinstance(payload, dict) and isinstance(payload.get("segments"), list):
+        items = payload["segments"]
+    elif isinstance(payload, dict) and isinstance(payload.get("words"), list):
+        items = payload["words"]
+    elif isinstance(payload, list):
+        items = payload
+    else:
+        items = None
+    if items is None:
+        raise SystemExit('could not find any words in the transcript; expected "segments" with '
+                         "word timings, or a list of {word, start, end}")
+    for item in items:
+        if not isinstance(item, dict):
+            raise SystemExit("every transcript entry must be an object, got %r" % (item,))
+        if isinstance(item.get("words"), list) and item["words"]:
+            raw.extend(item["words"])
+        elif item.get("text") and item.get("start") is not None:
+            raw.extend(_split_segment(item))
+        elif item.get("word"):
+            raw.append(item)
+    if not raw:
+        raise SystemExit("could not find any word timings in the transcript")
+    return [_word(item, i, "transcript") for i, item in enumerate(raw, 1)]
+
+
 def load(source):
     """Read captions from a file path or an inline list of layers.
 
     A list is what a batch plan row carries, so a plan can hold its own lines without a
     second file. Either way every layer is validated here, before any frame is rendered."""
-    if isinstance(source, (list, tuple)):
+    if isinstance(source, dict):
+        path = "inline captions"
+        if "words" in source and "captions" in source:
+            raise SystemExit('%s has both "words" and "captions"; a reel uses one or the other' % path)
+        if "words" in source:
+            return _from_document(source, path)
+        raw = source.get("captions")
+    elif isinstance(source, (list, tuple)):
         raw, path = list(source), "inline captions"
     else:
         path = source
@@ -74,6 +174,11 @@ def load(source):
                 data = json.load(fh)
         except json.JSONDecodeError as err:
             raise SystemExit("%s is not valid JSON: %s" % (path, err))
+        if isinstance(data, dict) and "words" in data:
+            if "captions" in data:
+                raise SystemExit('%s has both "words" and "captions"; a reel uses one or the other'
+                                 % path)
+            return _from_document(data, path)
         raw = data.get("captions") if isinstance(data, dict) else data
     if not isinstance(raw, list) or not raw:
         raise SystemExit('%s needs a non-empty "captions" list' % path)

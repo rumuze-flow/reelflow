@@ -1,0 +1,12 @@
+{
+  "chunk": 3,
+  "style": "rolling",
+  "words": [
+    {"word": "لما", "start": 0.0, "end": 0.3},
+    {"word": "المدير", "start": 0.3, "end": 0.7},
+    {"word": "يقولك", "start": 0.7, "end": 1.1},
+    {"word": "انت", "start": 1.1, "end": 1.4},
+    {"word": "من", "start": 1.4, "end": 1.6},
+    {"word": "العيلة", "start": 1.6, "end": 2.0}
+  ]
+}

@@ -49,6 +49,58 @@ def _ink(cfg, layer=None, style="bubble"):
     return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
 
 
+def _text_width(draw, text, font, direction, language):
+    return draw.textlength(text, font=font, direction=direction, language=language)
+
+
+def _wrap(text, font_path, size, max_width, direction, language, max_lines=2, joiner=" "):
+    """Greedy word wrap for a single caption line, shrinking the type until it fits.
+
+    Arabic is shaped by RAQM and laid out right to left, so widths come from the same
+    engine that draws the glyphs rather than from a naive character count."""
+    font = ImageFont.truetype(font_path, size, layout_engine=ImageFont.Layout.RAQM)
+    draw = ImageDraw.Draw(Image.new("L", (8, 8)))
+    if _text_width(draw, text, font, direction, language) <= max_width:
+        return [text], font
+    lines, current = [], ""
+    for token in text.split():
+        candidate = (current + joiner + token).strip()
+        if not current or _text_width(draw, candidate, font, direction, language) <= max_width:
+            current = candidate
+        else:
+            lines.append(current)
+            current = token
+    if current:
+        lines.append(current)
+    if len(lines) > max_lines and size > 30:
+        return _wrap(text, font_path, size - 4, max_width, direction, language, max_lines, joiner)
+    return lines, font
+
+
+def build_rolling(cfg, layer):
+    """Bold caption on the plate, bottom-centre, white with a heavy dark outline."""
+    template = cfg["template"]
+    roll = template.get("rolling", {})
+    width, height = cfg["video"]["width"], cfg["video"]["height"]
+    font_path, direction, language = font_for(cfg, layer["text"])
+    size = int(layer.get("font_size") or roll.get("font_size", 64))
+    stroke = int(roll.get("stroke", 10))
+    max_width = int(roll.get("max_width", 940))
+    top = int(roll.get("y", 1460)) if layer.get("y") is None else int(layer["y"])
+    colour = _ink(cfg, layer, "plain")
+    # An en space between words keeps the heavy outlines from fusing into one blob.
+    lines, font = _wrap(layer["text"], font_path, size, max_width, direction, language,
+                       joiner="\u2002")
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    line_h = int(font.size * 1.25)
+    for index, line in enumerate(lines):
+        draw.text((width // 2, top + index * line_h + line_h // 2), line, font=font,
+                  fill=colour + (255,), anchor="mm", direction=direction, language=language,
+                  stroke_width=stroke, stroke_fill=(0, 0, 0, 255))
+    return overlay
+
+
 def build_caption(cfg, layer):
     """One caption layer as a full-frame RGBA image: bubble (default) or plain text."""
     template = cfg["template"]
@@ -59,6 +111,9 @@ def build_caption(cfg, layer):
     max_size = b["font_size"] if layer.get("font_size") is None else int(layer["font_size"])
     style = layer.get("style", "bubble")
     text = layer["text"]
+
+    if style == "rolling":
+        return build_rolling(cfg, layer)
 
     overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     if style == "plain":

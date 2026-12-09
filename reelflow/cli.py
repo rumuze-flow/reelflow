@@ -232,6 +232,30 @@ BUILD_DEFAULTS = {
 }
 
 
+def captions_cmd(args):
+    """Turn a word-level transcript from any ASR into a captions document reelflow can use."""
+    import json
+    if not os.path.exists(args.from_json):
+        raise SystemExit("transcript not found: %s" % args.from_json)
+    try:
+        with open(args.from_json, encoding="utf-8") as fh:
+            payload = json.load(fh)
+    except json.JSONDecodeError as err:
+        raise SystemExit("%s is not valid JSON: %s" % (args.from_json, err))
+    words = captions.from_asr(payload)
+    document = {"words": words, "chunk": args.chunk, "style": args.style}
+    layers = captions.load(document)  # validate what we are about to write
+    text = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        print("wrote %s: %d words in %d caption layer(s)" % (args.out, len(words), len(layers)),
+              flush=True)
+    else:
+        sys.stdout.write(text)
+    return args.out
+
+
 def batch(args):
     jobs = batch_mod.load(args.plan, out_dir=args.out_dir)
     out_dir = os.path.abspath(args.out_dir or os.path.dirname(os.path.abspath(args.plan)))
@@ -310,6 +334,12 @@ def main(argv=None):
     b.add_argument("--frame-start", type=int, default=0, help="first frame to composite")
     b.add_argument("--frame-end", type=int, default=None, help="last frame to composite")
     b.add_argument("--no-encode", action="store_true", help="stop after compositing")
+    ca = sub.add_parser("captions", help="turn a word-level transcript into a captions document")
+    ca.add_argument("--from-json", required=True,
+                    help="transcript with word timings (whisper-style segments, or {word,start,end} list)")
+    ca.add_argument("--chunk", type=int, default=3, help="words shown at once (default 3)")
+    ca.add_argument("--style", default="rolling", help="caption style for the generated layers")
+    ca.add_argument("--out", help="where to write the captions document (default: stdout)")
     ba = sub.add_parser("batch", help="build one reel per row of a plan file")
     ba.add_argument("--plan", required=True, help="JSON plan with a jobs list")
     ba.add_argument("--out-dir", help="where relative out paths land (default: next to the plan)")
@@ -325,6 +355,8 @@ def main(argv=None):
         build(args)
     elif args.command == "batch":
         batch(args)
+    elif args.command == "captions":
+        captions_cmd(args)
     elif args.command == "init":
         init(args)
 

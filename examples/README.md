@@ -36,3 +36,13 @@ plan, so the batch path is exercised on every push rather than only described.
 
 The third row carries its captions inline instead of pointing at a file, and uses `z` so the second
 line draws over the first. That is the shape to copy when a plan and its lines should live together.
+
+`words.json` is a word list: the words of a line with their start and end times, plus a chunk size.
+reelflow groups them into layers, three words at a time, in the `rolling` style:
+
+```
+reel build --in /tmp/sample.mp4 --captions examples/words.json --no-cutout --out /tmp/reel.mp4
+```
+
+The fourth row of `plan.json` carries the same kind of word list inline, which is the shape to copy
+when a plan and its transcript timings should live together.
