@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.7.1 - 2026-12-09
+
+- Fix: `reel batch` crashed on every plan because the batch defaults did not carry the 0.7.0 flags
+  (`--look`, `--top`, `--contact-sheet`). A test now walks the `build` options and fails if any of
+  them is missing from the batch defaults, so a new flag cannot ship a broken batch path again.
+- Fix: a reel shorter than the contact sheet's ten slots crashed the sheet, because the last slot
+  could seek past the final frame. The last moment now stops inside the reel and a slot with no new
+  frame repeats the previous one.
+- Fix: a batch row's contact sheet kept the `.part` name after the reel was renamed, so it did not
+  sit beside the file it belongs to. It is renamed with the reel.
+
 ## v0.7.0 - 2026-12-09
 
 One command, no judgement calls, and a build that survives a small machine.

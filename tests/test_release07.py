@@ -112,3 +112,28 @@ def test_frame_size_reads_the_band_size(tmp_path):
     path = tmp_path / "band.png"
     Image.new("RGB", (12, 34), (0, 0, 0)).save(path)
     assert cli._frame_size(str(path)) == (12, 34)
+
+
+def test_every_build_option_has_a_batch_default():
+    """`reel batch` builds its rows from BUILD_DEFAULTS, so a flag that is not there crashes every
+    plan. That shipped in 0.7.0 and this is the test that would have caught it."""
+    parser = cli.make_parser()
+    build = next(action for action in parser._actions
+                 if getattr(action, "choices", None) and "build" in action.choices) \
+        .choices["build"]
+    missing = [action.dest for action in build._actions
+               if action.dest != "help" and action.dest not in cli.BUILD_DEFAULTS]
+    assert missing == [], "batch defaults are missing %s" % missing
+
+
+def test_a_short_reel_still_gets_a_contact_sheet(tmp_path):
+    """Ten slots over a one second reel used to seek past the last frame and crash the batch."""
+    import subprocess
+    from reelflow import sheet
+    reel = tmp_path / "short.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                    "testsrc=size=180x320:rate=15:duration=1", "-pix_fmt", "yuv420p", str(reel)],
+                   check=True)
+    out = sheet.write(str(reel), str(tmp_path / "short.sheet.png"), cols=5, rows=2, tile_width=90)
+    from PIL import Image
+    assert Image.open(out).size[0] == 450

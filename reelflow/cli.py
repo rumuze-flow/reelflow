@@ -309,7 +309,8 @@ def build(args):
 
 # every option `reel build` reads, so a batch row can override any of them
 BUILD_DEFAULTS = {
-    "inp": None, "text": "", "captions": None, "start": None, "end": None, "out": None,
+    "inp": None, "text": "", "top": "", "look": None, "contact_sheet": "auto",
+    "captions": None, "start": None, "end": None, "out": None,
     "cutout": None, "background": None, "band": None, "bubble_y": None, "font_size": None,
     "watermark": True, "brand_mark": True, "no_bubble": False,
     "cutout_scale": None, "cutout_anchor": None, "model": None,
@@ -386,7 +387,7 @@ def init(args):
     return target
 
 
-def main(argv=None):
+def make_parser():
     parser = argparse.ArgumentParser(prog="reel", description="reelflow - branded vertical reel builder")
     parser.add_argument("--version", action="version", version="reelflow " + __version__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -462,7 +463,11 @@ def main(argv=None):
     i = sub.add_parser("init", help="copy the packaged brand pack to a directory you can edit")
     i.add_argument("directory", help="where to write config.json and assets/")
     i.add_argument("--force", action="store_true", help="overwrite an existing config.json")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv=None):
+    args = make_parser().parse_args(argv)
     if args.command == "build":
         build(args)
     elif args.command == "batch":

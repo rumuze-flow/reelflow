@@ -169,6 +169,10 @@ def run(jobs, build, defaults, out_dir, plan_path="plan"):
             raise SystemExit("batch stopped on row %d of %s (%s): the build reported success but "
                              "wrote no file" % (index, plan_path, options.get("inp")))
         os.replace(partial, final)
+        # the contact sheet was written beside the .part name, so move it to match the reel
+        sheet_path = partial + ".sheet.png"
+        if os.path.exists(sheet_path):
+            os.replace(sheet_path, final + ".sheet.png")
         # a finished row leaves nothing behind in the output directory the user chose
         work = args.get("work") or (partial + ".work")
         if os.path.isdir(work) and not options.get("work"):
