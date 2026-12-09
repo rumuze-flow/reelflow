@@ -76,6 +76,36 @@ def test_run_writes_each_reel_and_renames_from_part(tmp_path):
     assert not any(".part" in path for path in os.listdir(str(tmp_path)))
 
 
+def test_a_successful_row_cleans_its_work_dir_and_reports_the_final_path(tmp_path, capsys):
+    jobs = [{"inp": "a.mp4", "out": str(tmp_path / "a.mp4")}]
+
+    def fake_build(ns):
+        open(ns.out, "w").close()
+        os.makedirs(ns.out + ".work")
+        open(os.path.join(ns.out + ".work", "overlay.png"), "w").close()
+
+    batch.run(jobs, fake_build, {"config": None}, str(tmp_path))
+    out = capsys.readouterr().out
+    assert not os.path.exists(str(tmp_path / "a.part.mp4.work"))
+    assert "wrote %s" % (tmp_path / "a.mp4") in out
+    assert ".part" not in out.splitlines()[-1]
+    assert os.listdir(str(tmp_path)) == ["a.mp4"]
+
+
+def test_a_failed_row_keeps_its_work_dir(tmp_path):
+    jobs = [{"inp": "a.mp4", "out": str(tmp_path / "a.mp4")}]
+
+    def fake_build(ns):
+        open(ns.out, "w").close()
+        os.makedirs(ns.out + ".work")
+        raise SystemExit("encode failed")
+
+    with pytest.raises(SystemExit) as err:
+        batch.run(jobs, fake_build, {"config": None}, str(tmp_path))
+    assert os.path.isdir(str(tmp_path / "a.part.mp4.work"))
+    assert "working directory is kept" in str(err.value)
+
+
 def test_a_failing_row_stops_the_run_and_leaves_no_final_file(tmp_path):
     jobs = [{"inp": "a.mp4", "out": str(tmp_path / "a.mp4")},
             {"inp": "b.mp4", "out": str(tmp_path / "b.mp4")},

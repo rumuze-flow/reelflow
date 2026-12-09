@@ -213,7 +213,8 @@ def build(args):
     print("[5/5] encode", flush=True)
     render.encode(final_dir, source, out_path, cfg, has_audio=info["has_audio"])
     size_mb = os.path.getsize(out_path) / 1e6
-    print("done: %s (%.2f MB, %d frames)" % (out_path, size_mb, len(written)), flush=True)
+    if not getattr(args, "quiet_final", False):
+        print("done: %s (%.2f MB, %d frames)" % (out_path, size_mb, len(written)), flush=True)
     return out_path
 
 
@@ -227,7 +228,7 @@ BUILD_DEFAULTS = {
     "matte_largest_region": True, "matte_fill_holes": True,
     "from_s": 0.0, "to": None, "seconds": None, "fps": None, "crf": None, "preset": None,
     "work": None, "config": None, "stage": "all", "matte_start": 0, "matte_end": None,
-    "frame_start": 0, "frame_end": None, "no_encode": False,
+    "frame_start": 0, "frame_end": None, "no_encode": False, "quiet_final": False,
 }
 
 

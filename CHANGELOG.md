@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.2 - 2026-12-09
+
+Batch housekeeping, no new features.
+
+- A row that succeeds now removes its `<name>.part.mp4.work` directory, so the output directory a
+  user chose holds only the reels. A row that fails keeps its work directory, because that is what
+  someone needs to diagnose it, and the failure message names the path.
+- The per-row success line reports the finished reel and its size, not the in-flight `.part.mp4` path.
+  `reel build` inside a batch no longer prints its own `done:` line, which used to name the part file.
+- Tests cover both branches: the work directory is gone and the final path is printed on success, and
+  kept with the path named on failure.
+
 ## v0.4.1 - 2026-12-09
 
 Consolidation, no new features.

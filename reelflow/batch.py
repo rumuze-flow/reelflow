@@ -15,6 +15,7 @@ so a half-finished set cannot look complete.
 """
 import json
 import os
+import shutil
 
 # every key a row may carry, mapped to the build option it feeds
 ROW_KEYS = {
@@ -133,20 +134,27 @@ def run(jobs, build, defaults, out_dir, plan_path="plan"):
         args.update(options)
         args["out"] = partial
         args["config"] = defaults.get("config")
+        args["quiet_final"] = True
         print("[batch %d/%d] %s -> %s" % (index, total, options.get("inp"), final), flush=True)
         namespace = _namespace(args)
         try:
             build(namespace)
         except SystemExit as err:
+            work = args.get("work") or (partial + ".work")
+            kept = (" Its working directory is kept at %s." % work) if os.path.isdir(work) else ""
             raise SystemExit("batch stopped on row %d of %s (%s): %s\n"
-                             "nothing after it was built; %d reel(s) completed and %d .part file "
-                             "left behind, delete it if you do not want it"
-                             % (index, plan_path, options.get("inp"), err, len(written),
-                                os.path.exists(partial) and 1 or 0))
+                             "nothing after it was built; %d reel(s) completed.%s"
+                             % (index, plan_path, options.get("inp"), err, len(written), kept))
         if not os.path.exists(partial):
             raise SystemExit("batch stopped on row %d of %s (%s): the build reported success but "
                              "wrote no file" % (index, plan_path, options.get("inp")))
         os.replace(partial, final)
+        # a finished row leaves nothing behind in the output directory the user chose
+        work = args.get("work") or (partial + ".work")
+        if os.path.isdir(work) and not options.get("work"):
+            shutil.rmtree(work, ignore_errors=True)
+        size_mb = os.path.getsize(final) / 1e6
+        print("[batch %d/%d] wrote %s (%.2f MB)" % (index, total, final, size_mb), flush=True)
         written.append(final)
     print("[batch] %d of %d reels written" % (len(written), total), flush=True)
     return written
