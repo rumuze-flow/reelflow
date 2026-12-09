@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 
-def segment(frames, outdir, model="u2net_human_seg", offset=0):
+def segment(frames, outdir, model="u2net_human_seg", offset=0, names=None):
     """Write one alpha mask per frame. Returns the mask paths in frame order."""
     try:
         from rembg import new_session, remove
@@ -14,8 +14,10 @@ def segment(frames, outdir, model="u2net_human_seg", offset=0):
         raise SystemExit("cut-out needs rembg: pip install 'reelflow[cutout]'")
     os.makedirs(outdir, exist_ok=True)
     session = new_session(model)
+    if names is None:
+        names = [offset + i for i in range(1, len(frames) + 1)]
     paths = []
-    for i, frame in enumerate(frames, 1):
+    for i, frame in zip(names, frames):
         mask = remove(Image.open(frame), session=session, only_mask=True).convert("L")
         out = os.path.join(outdir, "%04d.png" % (offset + i))
         mask.save(out)

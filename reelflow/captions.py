@@ -214,3 +214,10 @@ def active(layers, t):
     """The layers visible at time t, in file order (later layers draw on top)."""
     return [layer for layer in layers
             if layer["in"] <= t and (layer["out"] is None or t < layer["out"])]
+
+
+def top(text, duration, style="bubble", z=100):
+    """A line that sits at the top of the reel for its whole length, above every other layer."""
+    if not text.strip():
+        raise SystemExit("a top caption needs text")
+    return {"text": text.strip(), "in": 0.0, "out": float(duration), "style": style, "z": z}

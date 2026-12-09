@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.7.0 - 2026-12-09
+
+One command, no judgement calls, and a build that survives a small machine.
+
+- `--look meme` applies a shipped look: plate background, cut out subject, top bubble, rolling
+  captions and the watermark numbers in one flag. Looks live in `reelflow/defaults/presets` and only
+  carry the keys they change, so a pack keeps everything else.
+- `--top "text"` puts a second line at the top for the whole reel, above the rolling layers.
+- The alpha pass is chunked against a memory budget instead of loading the whole clip at once, so a
+  long reel on a small box no longer dies with the process killed. `REELFLOW_MEMORY_BUDGET_MB`
+  overrides the 384 MB default, and a run prints the chunk size it chose.
+- Missing masks are segmented on the spot instead of refusing the build, so a resumed run finishes.
+- Every build writes a contact sheet (`<out>.sheet.png`, ten evenly spaced frames) unless
+  `--no-contact-sheet`, so a reviewer sees the whole reel without opening it.
+- `--look` and `--top` also work as batch row keys.
+
 ## v0.6.0 - 2026-12-09
 
 Word-timed rolling captions: the meme-repost style, built from a word list.

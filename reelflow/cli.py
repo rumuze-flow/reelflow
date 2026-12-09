@@ -13,7 +13,7 @@ import os
 import shutil
 import sys
 
-from . import __version__, captions, config, matte, media, overlay, plate, render
+from . import __version__, captions, config, matte, media, overlay, plate, presets, render, sheet
 from . import batch as batch_mod
 
 ROOT = config.default_root()
@@ -98,6 +98,16 @@ def build(args):
     if args.preset:
         video["preset"] = args.preset
 
+    if getattr(args, "look", None):
+        touched = presets.apply(cfg, args.look)
+        print("      look '%s' applied (%s)" % (args.look, ", ".join(touched)), flush=True)
+        video = cfg["video"]
+        template = cfg["template"]
+        band_y = template["band"]["y"]
+        band_h = template["band"]["height"]
+        background = args.background or template.get("background", "plate-blur")
+        cutout = template.get("cutout", True) if args.cutout is None else args.cutout
+
     layers = []
     if not args.no_bubble:
         if args.captions:
@@ -115,6 +125,9 @@ def build(args):
     slice_start, slice_len = media.window(args.from_s, args.seconds, args.to, info["duration"])
     if slice_start or (slice_len is not None and slice_len < info["duration"] - 0.05):
         print("      using %.2fs from %.2fs of the source" % (slice_len or 0.0, slice_start), flush=True)
+
+    if args.top:
+        layers = [captions.top(args.top, slice_len if slice_len is not None else info["duration"])] + layers
 
     layer_images = []
     if layers:
@@ -152,7 +165,7 @@ def build(args):
         print("stage frames done: %d frames in %s" % (len(frames), frames_dir), flush=True)
         return out_path
 
-    alpha = None
+    masks = []
     masks_dir = os.path.join(work, "masks")
     if cutout:
         start = max(0, args.matte_start)
@@ -170,15 +183,12 @@ def build(args):
         if len(masks) != len(frames):
             raise SystemExit("have %d masks for %d frames; finish the matte stage first"
                              % (len(masks), len(frames)))
-        stack = matte.clean(masks, (frame_h, frame_w),
-                            largest_region=args.matte_largest_region,
-                            fill_holes=args.matte_fill_holes)
-        alpha, stats = matte.stabilise(stack,
-                                       median_frames=args.matte_median,
-                                       feather_px=args.matte_feather,
-                                       top_fade=args.matte_top_fade,
-                                       bottom_fade=args.matte_bottom_fade)
-        print("      flicker mean %.4f max %.4f" % (stats["flicker_mean"], stats["flicker_max"]), flush=True)
+        missing = [i for i, path in enumerate(masks)
+                   if not os.path.exists(os.path.join(masks_dir, "%04d.png" % (i + 1)))]
+        if missing:
+            print("      %d mask(s) missing, segmenting them now" % len(missing), flush=True)
+            matte.segment([frames[i] for i in missing], masks_dir, model=args.model,
+                          offset=0, names=[i + 1 for i in missing])
     elif stage == "matte":
         raise SystemExit("cut-out is off; there is nothing to matte")
     else:
@@ -196,10 +206,38 @@ def build(args):
                 shutil.rmtree(d)
     os.makedirs(comp_dir, exist_ok=True)
     os.makedirs(final_dir, exist_ok=True)
-    written = render.composite(frames[fs:fe], bg, cfg, comp_dir,
-                               alpha=(alpha[fs:fe] if alpha is not None else None),
-                               scale=args.cutout_scale, anchor=args.cutout_anchor,
-                               background=background, offset=fs)
+    written = []
+    if cutout:
+        budget = memory_budget()
+        per_frame = max(1, frame_h * frame_w * 4 * 4)
+        chunk = max(1, budget // per_frame)
+        span = fe - fs
+        if chunk < span:
+            print("      alpha in chunks of %d frames (memory budget %d MB)"
+                  % (chunk, budget // (1024 * 1024)), flush=True)
+        flicker = []
+        pos = fs
+        while pos < fe:
+            stop = min(fe, pos + chunk)
+            stack = matte.clean(masks[pos:stop], (frame_h, frame_w),
+                                largest_region=args.matte_largest_region,
+                                fill_holes=args.matte_fill_holes)
+            part, stats = matte.stabilise(stack,
+                                          median_frames=args.matte_median,
+                                          feather_px=args.matte_feather,
+                                          top_fade=args.matte_top_fade,
+                                          bottom_fade=args.matte_bottom_fade)
+            flicker.append(stats["flicker_mean"])
+            written += render.composite(frames[pos:stop], bg, cfg, comp_dir, alpha=part,
+                                        scale=args.cutout_scale, anchor=args.cutout_anchor,
+                                        background=background, offset=pos)
+            del stack, part
+            pos = stop
+        print("      flicker mean %.4f" % (sum(flicker) / len(flicker)), flush=True)
+    else:
+        written = render.composite(frames[fs:fe], bg, cfg, comp_dir, alpha=None,
+                                   scale=args.cutout_scale, anchor=args.cutout_anchor,
+                                   background=background, offset=fs)
 
     static = overlay.build_static(cfg, watermark=args.watermark, brand_mark=args.brand_mark)
     static.save(os.path.join(work, "overlay.png"))
@@ -212,6 +250,9 @@ def build(args):
 
     print("[5/5] encode", flush=True)
     render.encode(final_dir, source, out_path, cfg, has_audio=info["has_audio"])
+    if args.contact_sheet:
+        target = args.contact_sheet if args.contact_sheet != "auto" else out_path + ".sheet.png"
+        print("      contact sheet %s" % sheet.write(out_path, target), flush=True)
     size_mb = os.path.getsize(out_path) / 1e6
     if not getattr(args, "quiet_final", False):
         print("done: %s (%.2f MB, %d frames)" % (out_path, size_mb, len(written)), flush=True)
@@ -230,6 +271,17 @@ BUILD_DEFAULTS = {
     "work": None, "config": None, "stage": "all", "matte_start": 0, "matte_end": None,
     "frame_start": 0, "frame_end": None, "no_encode": False, "quiet_final": False,
 }
+
+
+def memory_budget():
+    """How much RAM the alpha pass may use. REELFLOW_MEMORY_BUDGET_MB overrides it."""
+    raw = os.environ.get("REELFLOW_MEMORY_BUDGET_MB")
+    if raw:
+        try:
+            return max(64, int(float(raw))) * 1024 * 1024
+        except ValueError:
+            raise SystemExit("REELFLOW_MEMORY_BUDGET_MB must be a number of megabytes, got %r" % raw)
+    return 384 * 1024 * 1024
 
 
 def captions_cmd(args):
@@ -287,6 +339,12 @@ def main(argv=None):
     b = sub.add_parser("build", help="build one reel")
     b.add_argument("--in", dest="inp", required=True, help="local video file or public share URL")
     b.add_argument("--text", default="", help="one caption line inside the bubble")
+    b.add_argument("--top", default="", help="a second line that stays at the top for the whole reel")
+    b.add_argument("--look", help="named look from reelflow/defaults/presets (meme, ...)")
+    b.add_argument("--contact-sheet", nargs="?", const="auto", default="auto",
+                   help="write a contact sheet of frames (default <out>.sheet.png)")
+    b.add_argument("--no-contact-sheet", dest="contact_sheet", action="store_const", const=None,
+                   help="skip the contact sheet")
     b.add_argument("--captions", help="JSON file of timed caption layers (more than one line)")
     b.add_argument("--start", type=float, help="when the --text line appears, in seconds")
     b.add_argument("--end", type=float, help="when the --text line disappears, in seconds")

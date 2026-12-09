@@ -1,0 +1,12 @@
+{
+  "template": {
+    "background": "plate-blur",
+    "cutout": true,
+    "cutout_anchor": "band",
+    "bubble": {"y": 240, "font_size": 56},
+    "rolling": {"y": 1450, "font_size": 88, "stroke": 9, "max_width": 960},
+    "watermark": {"on": true, "size": 56, "opacity": 0.5, "x": 56, "y": 1600}
+  },
+  "matte": {"model": "u2net_human_seg", "median_frames": 3, "feather_px": 0.8,
+            "top_fade_px": 55, "bottom_fade_px": 90, "shadow_opacity": 0.20}
+}
