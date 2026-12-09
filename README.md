@@ -86,7 +86,9 @@ A URL works the same way (`--in https://www.facebook.com/reel/...`); it is downl
 | `--matte-bottom-fade` | `90` | Fade the bottom of the subject over N px |
 | `--no-matte-largest-region` | off | Keep every segmented blob instead of the largest |
 | `--no-matte-fill-holes` | off | Do not fill holes inside the subject |
-| `--seconds` | full clip | Trim the source to N seconds |
+| `--from` | `0` | Start of the slice taken from the source, in seconds |
+| `--to` | end of the source | End of the slice, as a time in the source |
+| `--seconds` | rest of the source | Length of the slice, measured from `--from` |
 | `--fps`, `--crf`, `--preset` | `30`, `18`, `medium` | Encode overrides |
 | `--work` | `<out>.work` | Working directory (frames, masks, overlay) |
 | `--config` | the packaged pack | Directory holding `config.json` and `assets/` |
@@ -139,6 +141,24 @@ magic, and these are the cases where it shows:
 
 Rule of thumb: a clip where the person is fully in frame, lit from the front, against a wall that is
 visibly a different brightness composites well. A wide shot of a night street does not.
+
+## Choose the moment
+
+A reel is usually one good beat from a longer clip, not the whole thing:
+
+```
+reel build --in clip.mp4 --from 5 --to 8 --text "..." --out reel.mp4
+reel build --in clip.mp4 --from 12 --seconds 4 --text "..." --out reel.mp4
+```
+
+`--from` moves the in point, `--to` is an absolute end in the source, `--seconds` is a length
+measured from `--from`. The slice becomes the whole output timeline, so caption `in` and `out` points
+are always relative to the reel and do not shift when you change where the slice starts. The source is
+seeked, not decoded from the top, so a 4 second slice out of a 10 minute clip is quick. The output is
+still encoded fresh, which is what makes the plate, the cut-out and the captions composite cleanly.
+
+A slice that starts past the end of the source, ends before it starts, or asks for both `--to` and
+`--seconds` stops with a message naming the numbers.
 
 ## Timed captions
 

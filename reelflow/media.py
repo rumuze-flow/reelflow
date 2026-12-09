@@ -52,13 +52,46 @@ def resolve_source(src, workdir):
     return target
 
 
-def extract_frames(path, width, height, outdir, fps=None, seconds=None):
+def window(start=0.0, seconds=None, to=None, duration=None):
+    """Work out the slice of the source to render.
+
+    `--from` moves the in point, `--to` is an absolute end, `--seconds` is a length. The
+    slice starts at zero on the output timeline, so caption timings are always relative to
+    the reel, never to the original clip."""
+    start = 0.0 if start is None else float(start)
+    if start < 0:
+        raise SystemExit("--from must be zero or more, got %.3f" % start)
+    if seconds is not None and to is not None:
+        raise SystemExit("pass --seconds or --to, not both")
+    if duration is not None and start >= duration:
+        raise SystemExit("--from %.2fs is past the end of the source (%.2fs)" % (start, duration))
+    if to is not None:
+        to = float(to)
+        if to <= start:
+            raise SystemExit("--to (%.3f) must be after --from (%.3f)" % (to, start))
+        if duration is not None and to > duration + 0.05:
+            raise SystemExit("--to %.2fs is past the end of the source (%.2fs)" % (to, duration))
+        return start, to - start
+    if seconds is not None:
+        seconds = float(seconds)
+        if seconds <= 0:
+            raise SystemExit("--seconds must be more than zero")
+        return start, seconds
+    if duration is None:
+        return start, None
+    return start, max(0.0, duration - start)
+
+
+def extract_frames(path, width, height, outdir, fps=None, seconds=None, start=0.0):
     """Cover-crop every frame to width x height (aspect preserved, centre crop)."""
     need("ffmpeg")
     os.makedirs(outdir, exist_ok=True)
-    cmd = ["ffmpeg", "-y", "-v", "error", "-i", path]
+    if start:
+        cmd = ["ffmpeg", "-y", "-v", "error", "-ss", "%.3f" % start, "-i", path]
+    else:
+        cmd = ["ffmpeg", "-y", "-v", "error", "-i", path]
     if seconds:
-        cmd += ["-t", str(seconds)]
+        cmd += ["-t", "%.3f" % seconds]
     vf = "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d" % (width, height, width, height)
     if fps:
         vf += ",fps=%s" % fps
