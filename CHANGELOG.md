@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.0 - 2026-12-09
+
+Choose the moment.
+
+- `--from`, `--to` and `--seconds` slice the source before anything else happens. The slice becomes
+  the output timeline, so caption timings stay relative to the reel.
+- The source is seeked rather than decoded from the top, so a short slice out of a long clip is quick.
+- Bad windows (past the end, end before start, `--to` together with `--seconds`) fail with the numbers.
+- Caption layers are fitted to the slice length, not the original clip length.
+
 ## v0.2.0 - 2026-12-09
 
 Multi-layer timed captions.

@@ -111,10 +111,13 @@ def build(args):
     info = media.probe(source)
     print("      %dx%d %.1ffps %.2fs audio=%s"
           % (info["width"], info["height"], info["fps"], info["duration"], info["has_audio"]), flush=True)
+    slice_start, slice_len = media.window(args.from_s, args.seconds, args.to, info["duration"])
+    if slice_start or (slice_len is not None and slice_len < info["duration"] - 0.05):
+        print("      using %.2fs from %.2fs of the source" % (slice_len or 0.0, slice_start), flush=True)
 
     layer_images = []
     if layers:
-        captions.fit_to_duration(layers, info["duration"])
+        captions.fit_to_duration(layers, slice_len if slice_len is not None else info["duration"])
         print("      %d caption layer(s): %s" % (len(layers), ", ".join(
             "%.2f-%.2f" % (layer["in"], layer["out"]) for layer in layers)), flush=True)
         for layer in layers:
@@ -135,7 +138,7 @@ def build(args):
             shutil.rmtree(frames_dir)
         print("[2/5] frames %dx%d" % (frame_w, frame_h), flush=True)
         frames = media.extract_frames(source, frame_w, frame_h, frames_dir,
-                                      fps=video["fps"], seconds=args.seconds)
+                                      fps=video["fps"], seconds=slice_len, start=slice_start)
         print("      %d frames" % len(frames), flush=True)
     else:
         if not os.path.isdir(frames_dir):
@@ -263,7 +266,10 @@ def main(argv=None):
     b.add_argument("--matte-bottom-fade", type=int, default=None, help="fade px at the bottom of the frame")
     b.add_argument("--no-matte-largest-region", dest="matte_largest_region", action="store_false", default=True)
     b.add_argument("--no-matte-fill-holes", dest="matte_fill_holes", action="store_false", default=True)
-    b.add_argument("--seconds", type=float, help="trim to N seconds")
+    b.add_argument("--from", dest="from_s", type=float, default=0.0,
+                   help="start of the slice taken from the source, in seconds")
+    b.add_argument("--to", type=float, help="end of the slice, as a time in the source")
+    b.add_argument("--seconds", type=float, help="length of the slice, from --from")
     b.add_argument("--fps", type=int, help="override output fps")
     b.add_argument("--crf", type=int, help="override x264 crf")
     b.add_argument("--preset", help="override x264 preset")
