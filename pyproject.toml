@@ -28,6 +28,8 @@ reel = "reelflow.cli:main"
 [tool.setuptools]
 packages = ["reelflow"]
 
+[tool.setuptools.package-data]
+reelflow = ["defaults/config.json", "defaults/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

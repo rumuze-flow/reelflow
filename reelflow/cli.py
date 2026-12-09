@@ -4,7 +4,9 @@
     reel build --in clip.mp4 --text "..." --out reel.mp4
 
 Everything about the template (plate, mark, font, band, bubble, watermark, encode
-settings) lives in config.json next to this file.
+settings) lives in a brand pack: config.json plus assets/. The package ships one in
+reelflow/defaults, `reel init DIR` copies it somewhere you can edit, and --config
+points at a pack of your own.
 """
 import argparse
 import os
@@ -13,7 +15,7 @@ import sys
 
 from . import config, matte, media, overlay, plate, render
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = config.default_root()
 
 
 def parse_band(value):
@@ -171,6 +173,18 @@ def build(args):
     return out_path
 
 
+def init(args):
+    target = os.path.abspath(args.directory)
+    os.makedirs(target, exist_ok=True)
+    if os.path.exists(os.path.join(target, "config.json")) and not args.force:
+        raise SystemExit("%s already holds a config.json; pass --force to overwrite it" % target)
+    shutil.copytree(os.path.join(ROOT, "assets"), os.path.join(target, "assets"), dirs_exist_ok=True)
+    shutil.copy2(os.path.join(ROOT, "config.json"), os.path.join(target, "config.json"))
+    print("wrote %s/config.json and %s/assets" % (target, target))
+    print("edit them, then pass --config %s to reel build" % target)
+    return target
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="reel", description="reelflow - branded vertical reel builder")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -181,7 +195,7 @@ def main(argv=None):
     b.add_argument("--cutout", dest="cutout", action="store_true", default=None,
                    help="segment the subject and drop the clip's background")
     b.add_argument("--no-cutout", dest="cutout", action="store_false",
-                   help="keep the whole footage band (default)")
+                   help="keep the whole footage band instead of cutting the subject out")
     b.add_argument("--background", choices=["plate-blur", "plate", "clip"],
                    help="plate-blur (default) | plate | clip (clip fills the frame)")
     b.add_argument("--band", help="footage band as Y:H, default from config")
@@ -191,7 +205,7 @@ def main(argv=None):
                    help="draw the watermark (default on)")
     b.add_argument("--no-watermark", dest="watermark", action="store_false")
     b.add_argument("--brand-mark", dest="brand_mark", action="store_true", default=True,
-                   help="draw the R mark above the footage (default on)")
+                   help="draw the brand mark above the footage (default on)")
     b.add_argument("--no-brand-mark", dest="brand_mark", action="store_false")
     b.add_argument("--no-bubble", action="store_true", help="skip the caption bubble")
     b.add_argument("--cutout-scale", type=float, default=None,
@@ -210,7 +224,7 @@ def main(argv=None):
     b.add_argument("--crf", type=int, help="override x264 crf")
     b.add_argument("--preset", help="override x264 preset")
     b.add_argument("--work", help="working directory (default: <out>.work)")
-    b.add_argument("--config", help="directory holding config.json and assets/ (default: repo root)")
+    b.add_argument("--config", help="directory holding config.json and assets/ (default: the packaged brand pack)")
     b.add_argument("--stage", choices=["all", "frames", "matte", "rest"], default="all",
                    help="run one stage and stop (resumable builds)")
     b.add_argument("--matte-start", type=int, default=0, help="first frame index for --stage matte")
@@ -218,10 +232,14 @@ def main(argv=None):
     b.add_argument("--frame-start", type=int, default=0, help="first frame to composite")
     b.add_argument("--frame-end", type=int, default=None, help="last frame to composite")
     b.add_argument("--no-encode", action="store_true", help="stop after compositing")
+    i = sub.add_parser("init", help="copy the packaged brand pack to a directory you can edit")
+    i.add_argument("directory", help="where to write config.json and assets/")
+    i.add_argument("--force", action="store_true", help="overwrite an existing config.json")
     args = parser.parse_args(argv)
     if args.command == "build":
         build(args)
-
+    elif args.command == "init":
+        init(args)
 
 
 if __name__ == "__main__":

@@ -87,21 +87,30 @@ A URL works the same way (`--in https://www.facebook.com/reel/...`); it is downl
 | `--seconds` | full clip | Trim the source to N seconds |
 | `--fps`, `--crf`, `--preset` | `30`, `18`, `medium` | Encode overrides |
 | `--work` | `<out>.work` | Working directory (frames, masks, overlay) |
+| `--config` | the packaged pack | Directory holding `config.json` and `assets/` |
 
 Every failure exits non-zero with the command that failed and the tool's stderr tail. Missing
 assets, a missing binary and a band taller than the frame all stop the build before any encoding.
 
 ## The config
 
-`assets/` ships placeholders, so the tool runs out of the box: `plate.png` is a plain gradient and
-`mark.png` is a blank square. Put your own plate, mark and font in and nothing else changes. No real
-brand assets are in this repository.
+A brand pack is a directory holding `config.json` and `assets/`. One ships inside the package, so the
+tool runs with nothing beside it:
+
+```
+reel init my-brand
+reel build --in clip.mp4 --text "..." --out out.mp4 --config my-brand
+```
+
+The shipped pack is a placeholder on purpose: `plate.png` is a plain gradient and `mark.png` is a blank
+square. Replace them with your own, or point `config.json` at files elsewhere. No real brand assets are
+in this repository.
 
 `config.json` holds three things:
 
 - `assets`: `plate.png` (1080x1920 background), `mark.png` (square transparent brand mark, used both
   above the footage and as the watermark), and a `.ttf` with Arabic shaping (a Noto Sans Arabic Bold
-  ships in `assets/`).
+  ships with the pack under the OFL; see `assets/FONT-LICENSE.txt`).
 - `template`: band geometry, bubble geometry, watermark and mark placement, background mode, cut-out
   scale and anchor, and the matte defaults.
 - `video`: codec, crf, preset, pix_fmt, fps, faststart.

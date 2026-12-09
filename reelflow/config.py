@@ -1,6 +1,11 @@
 import json, os
 
 
+def default_root():
+    """The brand pack that ships inside the package."""
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "defaults")
+
+
 def load(root):
     """Load config.json and resolve asset paths, failing loudly if anything is missing."""
     path = os.path.join(root, "config.json")

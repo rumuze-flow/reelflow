@@ -4,7 +4,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from reelflow import config
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = config.default_root()
 
 
 def test_loads_and_resolves_assets():
@@ -28,3 +28,10 @@ def test_missing_asset_fails_loudly(tmp_path):
     with pytest.raises(SystemExit) as err:
         config.load(str(tmp_path))
     assert "missing" in str(err.value)
+
+
+def test_the_packaged_brand_pack_loads():
+    # What pip installs has to work with no checkout beside it.
+    cfg = config.load(config.default_root())
+    for key in ("plate", "mark", "font"):
+        assert os.path.exists(cfg["assets"][key]), key
