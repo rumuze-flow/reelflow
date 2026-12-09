@@ -13,7 +13,7 @@ import os
 import shutil
 import sys
 
-from . import __version__, config, matte, media, overlay, plate, render
+from . import __version__, captions, config, matte, media, overlay, plate, render
 
 ROOT = config.default_root()
 
@@ -24,6 +24,26 @@ def parse_band(value):
         return int(y), int(h)
     except ValueError:
         raise SystemExit("--band wants Y:H, e.g. 740:602")
+
+
+def warn_placement(cfg, index, image, template, band_y):
+    """A caption that lands on the brand mark or spills into the footage is a look problem,
+    not a crash, so it is a warning with the numbers rather than an error."""
+    box = image.split()[3].getbbox()
+    if not box:
+        return
+    if box[3] > band_y:
+        print("warning: caption %d reaches y=%d, past the footage band at y=%d"
+              % (index, box[3], band_y), flush=True)
+    mark = template["brand_mark"]
+    if not mark.get("on", True):
+        return
+    from PIL import Image
+    mark_src = Image.open(cfg["assets"]["mark"])
+    ratio = mark_src.width / float(mark_src.height)
+    mark_box = (mark["x"], mark["y"], mark["x"] + int(mark["height"] * ratio), mark["y"] + mark["height"])
+    if box[0] < mark_box[2] and box[2] > mark_box[0] and box[1] < mark_box[3] and box[3] > mark_box[1]:
+        print("warning: caption %d overlaps the brand mark at %s" % (index, mark_box), flush=True)
 
 
 def build(args):
@@ -38,8 +58,8 @@ def build(args):
 
     for binary in ("ffmpeg", "ffprobe"):
         media.need(binary)
-    if not args.text and not args.no_bubble:
-        raise SystemExit("--text is required (or pass --no-bubble)")
+    if not args.text and not args.captions and not args.no_bubble:
+        raise SystemExit("--text or --captions is required (or pass --no-bubble)")
 
     out_path = os.path.abspath(args.out)
     work = args.work or (out_path + ".work")
@@ -77,11 +97,34 @@ def build(args):
     if args.preset:
         video["preset"] = args.preset
 
+    layers = []
+    if not args.no_bubble:
+        if args.captions:
+            layers = captions.load(args.captions)
+            if args.text:
+                raise SystemExit("pass either --text or --captions, not both")
+        else:
+            layers = [captions.single(args.text, args.start, args.end)]
+
     print("[1/5] source", flush=True)
     source = media.resolve_source(args.inp, work)
     info = media.probe(source)
     print("      %dx%d %.1ffps %.2fs audio=%s"
           % (info["width"], info["height"], info["fps"], info["duration"], info["has_audio"]), flush=True)
+
+    layer_images = []
+    if layers:
+        captions.fit_to_duration(layers, info["duration"])
+        print("      %d caption layer(s): %s" % (len(layers), ", ".join(
+            "%.2f-%.2f" % (layer["in"], layer["out"]) for layer in layers)), flush=True)
+        for layer in layers:
+            if args.bubble_y is not None:
+                layer["y"] = args.bubble_y
+            if args.font_size is not None:
+                layer["font_size"] = args.font_size
+        layer_images = [(layer, overlay.build_caption(cfg, layer)) for layer in layers]
+        for index, (layer, image) in enumerate(layer_images, 1):
+            warn_placement(cfg, index, image, template, band_y)
 
     frame_w, frame_h = (video["width"], video["height"]) if background == "clip" \
         else (template["band"]["width"], band_h)
@@ -154,14 +197,11 @@ def build(args):
                                scale=args.cutout_scale, anchor=args.cutout_anchor,
                                background=background, offset=fs)
 
-    ov = overlay.build(cfg, "" if args.no_bubble else args.text,
-                       bubble_y=args.bubble_y, font_size=args.font_size,
-                       watermark=args.watermark, brand_mark=args.brand_mark)
-    ov.save(os.path.join(work, "overlay.png"))
-    from PIL import Image
-    for i, path in enumerate(written, 1):
-        base = Image.open(path).convert("RGBA")
-        Image.alpha_composite(base, ov).convert("RGB").save(os.path.join(final_dir, "%04d.png" % (fs + i)))
+    static = overlay.build_static(cfg, watermark=args.watermark, brand_mark=args.brand_mark)
+    static.save(os.path.join(work, "overlay.png"))
+    for index, (layer, image) in enumerate(layer_images, 1):
+        image.save(os.path.join(work, "caption_%02d.png" % index))
+    render.overlay_frames(written, static, layer_images, video["fps"], final_dir, offset=fs)
     if args.no_encode:
         print("composite done for frames %d..%d (%d written)" % (fs, fe, len(written)), flush=True)
         return out_path
@@ -191,7 +231,10 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("build", help="build one reel")
     b.add_argument("--in", dest="inp", required=True, help="local video file or public share URL")
-    b.add_argument("--text", default="", help="caption line inside the bubble")
+    b.add_argument("--text", default="", help="one caption line inside the bubble")
+    b.add_argument("--captions", help="JSON file of timed caption layers (more than one line)")
+    b.add_argument("--start", type=float, help="when the --text line appears, in seconds")
+    b.add_argument("--end", type=float, help="when the --text line disappears, in seconds")
     b.add_argument("--out", required=True, help="output mp4 path")
     b.add_argument("--cutout", dest="cutout", action="store_true", default=None,
                    help="segment the subject and drop the clip's background")

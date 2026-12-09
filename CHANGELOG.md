@@ -16,6 +16,23 @@
   somewhere to go.
 - No change to the pipeline or to the config format.
 
+## v0.2.0 - unreleased
+
+Multi-layer timed captions.
+
+- `--captions FILE` takes a list of layers, each with its own text, in and out point, vertical
+  position, size, style (`bubble` or `plain`) and colour. Layers may overlap and are drawn in file
+  order, so a reel can set up a line and land a punchline.
+- `--text` with `--start` / `--end` times a single line without a file.
+- A layer whose `out` is missing runs to the end of the reel; a layer that starts after the reel ends
+  is an error, not a silent no-op.
+- Fonts are chosen by script: `assets.font` for Arabic with RAQM shaping and right-to-left layout,
+  `assets.font_latin` for Latin text. The shipped pack now carries DejaVu Sans Bold for Latin, and a
+  pack without it warns once instead of rendering empty boxes.
+- `plain` captions default to white with a soft shadow, so they stay readable on a dark plate.
+- Warnings for a caption that reaches into the footage band or lands on the brand mark.
+- `render.overlay_frames` composites the static furniture plus every layer active at that frame.
+
 ## v0.1.0 - 2026-12-09
 
 First tagged build.
