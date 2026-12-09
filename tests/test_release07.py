@@ -68,3 +68,47 @@ def test_the_contact_sheet_tiles_frames_from_a_reel(tmp_path, sample_reel):
     from PIL import Image
     size = Image.open(written).size
     assert size[0] == 360 and size[1] > 0
+
+
+def test_the_shipped_pack_encodes_1080x1920_with_a_fast_preset():
+    video = config.load(config.default_root())["video"]
+    assert (video["width"], video["height"]) == (1080, 1920)
+    assert video["preset"] == "veryfast", "a one-command run should not sit in a slow encode"
+
+
+def test_encode_refuses_frames_that_do_not_match_the_frame_size(tmp_path):
+    from PIL import Image
+    from reelflow import render
+    frames = tmp_path / "final"
+    frames.mkdir()
+    Image.new("RGB", (360, 640), (0, 0, 0)).save(frames / "0001.png")
+    cfg = config.load(config.default_root())
+    with pytest.raises(SystemExit) as err:
+        render.encode(str(frames), str(frames / "0001.png"), str(tmp_path / "out.mp4"), cfg)
+    message = str(err.value)
+    assert "360x640" in message and "1080x1920" in message
+
+
+def test_a_resumed_overlay_times_each_frame_by_its_number(tmp_path):
+    from PIL import Image
+    from reelflow import render
+    comp = tmp_path / "comp"
+    comp.mkdir()
+    for number in (5, 6):
+        Image.new("RGB", (40, 40), (0, 0, 0)).save(comp / ("%04d.png" % number))
+    static = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
+    layer = {"in": 0.0, "out": 0.4, "z": 1}
+    caption = Image.new("RGBA", (40, 40), (255, 0, 0, 255))
+    out = tmp_path / "final"
+    render.overlay_frames([str(comp / "0005.png"), str(comp / "0006.png")], static,
+                          [(layer, caption)], 12, str(out))
+    assert sorted(os.listdir(out)) == ["0005.png", "0006.png"]
+    assert Image.open(out / "0005.png").convert("RGB").getpixel((20, 20)) == (255, 0, 0)
+    assert Image.open(out / "0006.png").convert("RGB").getpixel((20, 20)) == (0, 0, 0)
+
+
+def test_frame_size_reads_the_band_size(tmp_path):
+    from PIL import Image
+    path = tmp_path / "band.png"
+    Image.new("RGB", (12, 34), (0, 0, 0)).save(path)
+    assert cli._frame_size(str(path)) == (12, 34)

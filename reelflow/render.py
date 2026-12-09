@@ -84,13 +84,17 @@ def overlay_frames(paths, static, layer_images, fps, outdir, offset=0):
     os.makedirs(outdir, exist_ok=True)
     written = []
     for i, path in enumerate(paths, 1):
-        t = (offset + i - 1) / float(fps)
+        # a resumed run hands over a subset of frames, so take the time from the frame
+        # number in the filename and a caption cannot drift onto the wrong frame
+        stem = os.path.splitext(os.path.basename(path))[0]
+        index = int(stem) if stem.isdigit() else offset + i
+        t = (index - 1) / float(fps)
         canvas = Image.open(path).convert("RGBA")
         canvas = Image.alpha_composite(canvas, static)
         for layer, image in layer_images:
             if layer["in"] <= t and (layer["out"] is None or t < layer["out"]):
                 canvas = Image.alpha_composite(canvas, image)
-        out = os.path.join(outdir, "%04d.png" % (offset + i))
+        out = os.path.join(outdir, "%04d.png" % index)
         canvas.convert("RGB").save(out)
         written.append(out)
     return written
@@ -99,6 +103,15 @@ def overlay_frames(paths, static, layer_images, fps, outdir, offset=0):
 def encode(frame_dir, source, out_path, cfg, has_audio=True):
     media.need("ffmpeg")
     video = cfg["video"]
+    first = os.path.join(frame_dir, "%04d.png" % 1)
+    if not os.path.exists(first):
+        raise SystemExit("nothing to encode: %s is missing (did the composite finish?)" % first)
+    got = Image.open(first).size
+    want = (video["width"], video["height"])
+    if got != want:
+        raise SystemExit("frames in %s are %dx%d but the pack encodes %dx%d; that work dir was "
+                         "built for a different frame size, so point --work somewhere else or "
+                         "clear it and re-run" % (frame_dir, got[0], got[1], want[0], want[1]))
     cmd = ["ffmpeg", "-y", "-v", "error",
            "-framerate", str(video["fps"]),
            "-i", os.path.join(frame_dir, "%04d.png"),

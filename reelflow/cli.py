@@ -147,17 +147,20 @@ def build(args):
         else (template["band"]["width"], band_h)
     frames_dir = os.path.join(work, "frames")
     stage = args.stage
+    reuse = False
     if stage in ("all", "frames"):
-        if os.path.isdir(frames_dir):
-            shutil.rmtree(frames_dir)
-        print("[2/5] frames %dx%d" % (frame_w, frame_h), flush=True)
         expected = int(round((slice_len if slice_len is not None else info["duration"]) * video["fps"]))
         existing = sorted(os.path.join(frames_dir, f) for f in os.listdir(frames_dir)
                           if f.endswith(".png")) if os.path.isdir(frames_dir) else []
-        if stage == "all" and existing and len(existing) == expected:
+        reuse = bool(stage == "all" and existing and len(existing) == expected
+                     and _frame_size(existing[0]) == (frame_w, frame_h))
+        if reuse:
             frames = existing
             print("      reusing %d frames already in %s" % (len(frames), frames_dir), flush=True)
         else:
+            if os.path.isdir(frames_dir):
+                shutil.rmtree(frames_dir)
+            print("[2/5] frames %dx%d" % (frame_w, frame_h), flush=True)
             frames = media.extract_frames(source, frame_w, frame_h, frames_dir,
                                           fps=video["fps"], seconds=slice_len, start=slice_start)
             print("      %d frames" % len(frames), flush=True)
@@ -195,6 +198,15 @@ def build(args):
                 return out_path
         masks = sorted(os.path.join(masks_dir, f) for f in os.listdir(masks_dir)
                        if f.endswith(".png"))
+        if masks and (_frame_size(masks[0]) != (frame_w, frame_h)
+                      or _frame_size(masks[-1]) != (frame_w, frame_h)):
+            print("      masks are a different size than the frames, re-segmenting", flush=True)
+            shutil.rmtree(masks_dir)
+            os.makedirs(masks_dir, exist_ok=True)
+            matte.segment(frames, masks_dir, model=args.model,
+                          names=list(range(1, len(frames) + 1)))
+            masks = sorted(os.path.join(masks_dir, f) for f in os.listdir(masks_dir)
+                           if f.endswith(".png"))
         if len(masks) != len(frames):
             raise SystemExit("have %d masks for %d frames; finish the matte stage first"
                              % (len(masks), len(frames)))
@@ -215,7 +227,7 @@ def build(args):
     fe = len(frames) if args.frame_end is None else min(len(frames), args.frame_end)
     comp_dir = os.path.join(work, "comp")
     final_dir = os.path.join(work, "final")
-    if fs == 0:
+    if fs == 0 and not reuse:
         for d in (comp_dir, final_dir):
             if os.path.isdir(d):
                 shutil.rmtree(d)
@@ -234,6 +246,15 @@ def build(args):
         pos = fs
         while pos < fe:
             stop = min(fe, pos + chunk)
+            done = all(os.path.exists(os.path.join(comp_dir, "%04d.png" % (i + 1)))
+                       for i in range(pos, stop))
+            if done:
+                # the expensive part of a resumed run is the alpha, so a finished chunk is
+                # never rebuilt; this is what makes a re-run cost seconds instead of minutes
+                print("      frames %d..%d already composited" % (pos, stop), flush=True)
+                written += [os.path.join(comp_dir, "%04d.png" % (i + 1)) for i in range(pos, stop)]
+                pos = stop
+                continue
             stack = matte.clean(masks[pos:stop], (frame_h, frame_w),
                                 largest_region=args.matte_largest_region,
                                 fill_holes=args.matte_fill_holes)
@@ -248,19 +269,31 @@ def build(args):
                                         background=background, offset=pos)
             del stack, part
             pos = stop
-        print("      flicker mean %.4f" % (sum(flicker) / len(flicker)), flush=True)
+        if flicker:
+            print("      flicker mean %.4f" % (sum(flicker) / len(flicker)), flush=True)
     else:
         written = render.composite(frames[fs:fe], bg, cfg, comp_dir, alpha=None,
                                    scale=args.cutout_scale, anchor=args.cutout_anchor,
                                    background=background, offset=fs)
 
+    comp_paths = [os.path.join(comp_dir, "%04d.png" % (i + 1)) for i in range(fs, fe)]
+    missing = [p for p in comp_paths if not os.path.exists(p)]
+    if missing:
+        raise SystemExit("%d frame(s) in %d..%d are not composited (first missing: %s); run the "
+                         "same range again to finish them" % (len(missing), fs, fe, missing[0]))
+
     static = overlay.build_static(cfg, watermark=args.watermark, brand_mark=args.brand_mark)
     static.save(os.path.join(work, "overlay.png"))
     for index, (layer, image) in enumerate(layer_images, 1):
         image.save(os.path.join(work, "caption_%02d.png" % index))
-    render.overlay_frames(written, static, layer_images, video["fps"], final_dir, offset=fs)
+    todo = [p for p in comp_paths
+            if not os.path.exists(os.path.join(final_dir, os.path.basename(p)))]
+    if len(todo) < len(comp_paths):
+        print("      %d of %d frames already overlaid" % (len(comp_paths) - len(todo), len(comp_paths)),
+              flush=True)
+    render.overlay_frames(todo, static, layer_images, video["fps"], final_dir, offset=fs)
     if args.no_encode:
-        print("composite done for frames %d..%d (%d written)" % (fs, fe, len(written)), flush=True)
+        print("composite done for frames %d..%d (%d written)" % (fs, fe, len(comp_paths)), flush=True)
         return out_path
 
     print("[5/5] encode", flush=True)
@@ -270,7 +303,7 @@ def build(args):
         print("      contact sheet %s" % sheet.write(out_path, target), flush=True)
     size_mb = os.path.getsize(out_path) / 1e6
     if not getattr(args, "quiet_final", False):
-        print("done: %s (%.2f MB, %d frames)" % (out_path, size_mb, len(written)), flush=True)
+        print("done: %s (%.2f MB, %d frames)" % (out_path, size_mb, len(comp_paths)), flush=True)
     return out_path
 
 
@@ -286,6 +319,12 @@ BUILD_DEFAULTS = {
     "work": None, "config": None, "stage": "all", "matte_start": 0, "matte_end": None,
     "frame_start": 0, "frame_end": None, "no_encode": False, "quiet_final": False,
 }
+
+
+def _frame_size(path):
+    from PIL import Image
+    with Image.open(path) as image:
+        return image.size
 
 
 def memory_budget():

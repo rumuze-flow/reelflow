@@ -15,6 +15,11 @@ One command, no judgement calls, and a build that survives a small machine.
 - Every build writes a contact sheet (`<out>.sheet.png`, ten evenly spaced frames) unless
   `--no-contact-sheet`, so a reviewer sees the whole reel without opening it.
 - `--look` and `--top` also work as batch row keys.
+- A re-run resumes where it stopped: finished frames, masks and composited chunks are reused, and a
+  resumed build re-times each frame from its number so captions cannot drift. Frames are only reused
+  when their size still matches the pack, and a mask set of the wrong size is rebuilt rather than used.
+- Encode is `-preset veryfast` by default, and `encode` refuses a frame directory whose size does not
+  match the pack instead of writing a reel at the wrong shape.
 
 ## v0.6.0 - 2026-12-09
 

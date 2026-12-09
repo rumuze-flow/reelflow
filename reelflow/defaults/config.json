@@ -17,7 +17,7 @@
     "fps": 30,
     "codec": "libx264",
     "crf": 18,
-    "preset": "medium",
+    "preset": "veryfast",
     "pix_fmt": "yuv420p",
     "movflags": "+faststart"
   },

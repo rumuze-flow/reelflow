@@ -388,7 +388,14 @@ drifts, and that the subject is not clipped. `--no-contact-sheet` skips it, and
 A cut-out pass costs about 1.1 s per frame on a laptop CPU, so a one minute clip is about 30 minutes of
 work. The build is resumable, and each stage reuses what is already on disk. Frames already extracted
 are not extracted again, and only frames with no mask go through the segmenter, so an interrupted
-build picks up where it stopped instead of starting over.
+build picks up where it stopped instead of starting over. Finished composite chunks are kept too: a
+re-run skips any chunk whose frames are all on disk, so the expensive alpha work is never repeated.
+
+Reuse is guarded rather than blind. Frames are only taken from the work directory when their size
+still matches the pack, a mask set of the wrong size is rebuilt, and `encode` refuses a frame
+directory whose size differs from the pack instead of writing a reel at the wrong shape. A resumed
+build re-times every frame from its number in the filename, so a partial run cannot drift a caption
+onto the wrong frame.
 
 The alpha pass is also chunked against a memory budget, because the whole clip's soft matte at
 1080x1920 is about 2.7 GB for a fourteen second clip and a small machine will simply kill the process.
