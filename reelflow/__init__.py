@@ -1,2 +1,2 @@
 """reelflow - build branded vertical reels from a source clip."""
-__version__ = "0.4.0"
+__version__ = "0.4.1"
