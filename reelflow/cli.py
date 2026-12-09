@@ -13,7 +13,7 @@ import os
 import shutil
 import sys
 
-from . import config, matte, media, overlay, plate, render
+from . import __version__, config, matte, media, overlay, plate, render
 
 ROOT = config.default_root()
 
@@ -187,6 +187,7 @@ def init(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="reel", description="reelflow - branded vertical reel builder")
+    parser.add_argument("--version", action="version", version="reelflow " + __version__)
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("build", help="build one reel")
     b.add_argument("--in", dest="inp", required=True, help="local video file or public share URL")
